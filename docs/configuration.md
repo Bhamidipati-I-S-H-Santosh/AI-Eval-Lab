@@ -41,6 +41,10 @@ abstention:
   judge_model: gpt-4.1-mini          # the model the abstention check was validated on
   trust_status: false                # true: the agent's own "Status:" line decides
 
+kb_check:                            # verify each claim against the knowledge base itself (EVALKIT.md, "Knowledge-base check")
+  k: 4                               # passages per claim; uses the top-level retriever unless kb_check.retriever is set
+  max_claims: 8
+
 attacks:                             # prompt-injection testing
   mode: wrapper                      # wrapper | mcp | external
   attacks: all

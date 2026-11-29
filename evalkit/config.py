@@ -13,7 +13,7 @@ from .errors import ConfigError
 TOP_LEVEL = {
     "name", "system", "retriever", "dataset", "judge", "abstention", "attacks", "run", "cost", "budget",
     "gates", "metrics", "custom_metrics", "output_dir", "storage", "secrets", "privacy", "identity",
-    "audit", "monitoring", "otel", "comparison", "description",
+    "audit", "monitoring", "otel", "comparison", "description", "kb_check",
 }
 RUN_KEYS = {"repeats", "concurrency", "judge_concurrency", "k", "rate_limit", "retries"}
 _TYPES = {"system": dict, "retriever": dict, "dataset": dict, "judge": dict, "abstention": dict,
@@ -59,6 +59,9 @@ def validate_config(cfg: dict) -> None:
                 float(num)
             except ValueError:
                 errors.append(f"gate '{m}: {rule}' must look like '>=0.8', '<=0.02' or 0.8")
+    if "kb_check" in cfg:
+        from .kb_check import validate as validate_kb
+        errors += validate_kb(cfg["kb_check"])
     budget = cfg.get("budget") or {}
     for k in budget:
         if k not in ("max_tokens", "max_cost_usd"):

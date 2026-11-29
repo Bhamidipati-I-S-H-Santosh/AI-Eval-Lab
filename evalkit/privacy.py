@@ -170,7 +170,8 @@ def egress_hosts(cfg: dict) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     blocks = {"system": cfg.get("system"), "retriever": cfg.get("retriever"), "storage": cfg.get("storage"),
               "secrets": cfg.get("secrets"), "identity": (cfg.get("identity") or {}).get("acl"),
-              "monitoring": cfg.get("monitoring")}
+              "monitoring": cfg.get("monitoring"),
+              "kb_check": (cfg.get("kb_check") or {}).get("retriever") if isinstance(cfg.get("kb_check"), dict) else None}
     judge = cfg.get("judge")
     if judge:
         prov = judge.get("provider") or "openai_compatible"

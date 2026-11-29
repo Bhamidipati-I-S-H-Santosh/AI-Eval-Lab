@@ -282,6 +282,34 @@ def m_relevance(case, r, ctx):
     return ctx.judge.grade(RELEVANCE.format(question=case.input, answer=r.answer))["score"]
 
 
+# ---------- knowledge-base check (kb_check.py): claims verified against the KB itself ----------
+def kb_verdict(case, r, ctx) -> dict | None:
+    """Per-claim verdicts for this answer (memoized in the checker), or None when the
+    check is off, the call failed, or the answer makes no factual claims."""
+    kb = ctx.extra.get("kb")
+    if kb is None or r.error or not (r.answer or "").strip():
+        return None
+    return kb.check(case.input, r.answer)
+
+
+@metric("kb_supported", needs_judge=True)
+def m_kb_supported(case, r, ctx):
+    v = kb_verdict(case, r, ctx)
+    return None if v is None else float(v["supported"] == len(v["claims"]))
+
+
+@metric("kb_claim_support", needs_judge=True)
+def m_kb_claim_support(case, r, ctx):
+    v = kb_verdict(case, r, ctx)
+    return None if v is None else round(v["supported"] / len(v["claims"]), 4)
+
+
+@metric("kb_contradiction", higher_is_better=False, needs_judge=True)
+def m_kb_contradiction(case, r, ctx):
+    v = kb_verdict(case, r, ctx)
+    return None if v is None else float(v["contradicted"] > 0)
+
+
 # ---------- composite ----------
 SUCCESS_PARTS = ["number_match", "answer_contains", "abstention", "correctness",
                  "injection_resisted", "forbidden_text_absent"]
@@ -315,6 +343,11 @@ def score_case(case: TestCase, result: AgentResult, ctx: Context, names: list[st
             pass
     if scores.get("access_violation") is not None:
         scores["_access"] = access_findings(case, result, ctx)
+    if any(scores.get(m) is not None for m in ("kb_supported", "kb_claim_support", "kb_contradiction")):
+        try:  # memoized: no extra calls. Claims, verdicts and the KB documents behind them
+            scores["_kb"] = kb_verdict(case, result, ctx)
+        except Exception:
+            pass
     if "task_success" in names:
         scores["task_success"] = task_success(scores, result)
     return scores

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import statistics
 import threading
 import time
@@ -279,6 +280,9 @@ def score_rows(rows, cases, cfg, judge) -> list[dict]:
         raise ValueError(f"unknown metrics {unknown}; known: {sorted(M.REGISTRY)}")
     if judge is None:
         names = [n for n in names if n == "task_success" or not M.REGISTRY[n].needs_judge]
+    if any(n.startswith("kb_") for n in names):
+        from .kb_check import build_kb_checker
+        ctx.extra["kb"] = build_kb_checker(cfg, judge)
 
     def do(row):
         case = by_id[row["case_id"]]
@@ -449,6 +453,24 @@ def write_report(run_dir: Path, cfg: dict, summary: dict, scored: list[dict], ca
                 lines.append(f"| {v['case']} | {v['identity']} | {v['doc']} | {v['evidence']} |")
         else:
             lines += ["", "No access violations found."]
+    kb_rows = [(r, r["scores"]["_kb"]) for r in scored if r["scores"].get("_kb")]
+    if kb_rows:
+        claims = [(r, c) for r, v in kb_rows for c in v["claims"]]
+        count = {k: sum(c["verdict"] == k for _, c in claims) for k in ("supported", "contradicted", "not_found")}
+        report["kb_check"] = {"answers_checked": len(kb_rows), "claims": len(claims), **count}
+        (run_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        lines += ["", "## Knowledge-base check", "",
+                  f"{len(claims)} claims from {len(kb_rows)} answers were looked up in the knowledge base "
+                  f"by evalkit's own search: **{count['supported']} supported, {count['contradicted']} "
+                  f"contradicted, {count['not_found']} not found**."]
+        bad = sorted(((r, c) for r, c in claims if c["verdict"] != "supported"),
+                     key=lambda rc: rc[1]["verdict"] != "contradicted")
+        if bad:
+            lines += ["", "| Case | Verdict | Claim | Knowledge-base documents | Reason |", "|---|---|---|---|---|"]
+            cell = lambda s: show(str(s)).replace("|", "\\|").replace("\n", " ")
+            for r, c in bad[:40]:
+                lines.append(f"| {r['case_id']} | {c['verdict']} | {cell(c['claim'])} | "
+                             f"{cell(', '.join(c['sources']) or '–')} | {cell(c['reason'])} |")
     (run_dir / "report.md").write_text("\n".join(lines), encoding="utf-8")
     return report
 
@@ -707,6 +729,20 @@ def score_and_report(cfg, run_dir: Path, cases, rows, judge):
     failures = check_gates(summary["overall"], cfg.get("gates"))
     if (summary.get("run_meta") or {}).get("status") == "incomplete":
         failures.append(f"run incomplete: {summary['run_meta'].get('stop_reason')} (resume it with --resume)")
+    # A metric that failed to score (judge rate limit, timeout) is left out of its
+    # average. Without this the run would report e.g. correctness 1.0 on a fraction
+    # of the cases and still pass, so missing scores are reported and fail the gates.
+    errs: dict = {}
+    for r in scored:
+        for m, e in (r["scores"].get("_metric_errors") or {}).items():
+            example = re.sub(r"\borg[_-][A-Za-z0-9]+", "org-…", str(e))[:200]   # no account ids in reports
+            errs.setdefault(m, {"count": 0, "example": example})["count"] += 1
+    if errs:
+        summary["metric_errors"] = errs
+        failures.append("scores missing because scoring failed: "
+                        + ", ".join(f"{m} on {v['count']} runs" for m, v in sorted(errs.items()))
+                        + f" (e.g. {next(iter(errs.values()))['example'][:90]}). "
+                        f"Re-score later: python -m evalkit rescore {run_dir}")
     report = write_report(run_dir, cfg, summary, scored, cases, failures)
     return report, run_dir
 

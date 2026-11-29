@@ -204,6 +204,9 @@ starting point, never ground truth. Add real user questions as soon as you have 
 | `correctness` | answer matches the reference (LLM judge) | expected_output, judge | ↑ |
 | `faithfulness` | every claim is supported by retrieved text (LLM judge) | retrieved/trace, judge | ↑ |
 | `relevance` | answer addresses the question (LLM judge) | judge | ↑ |
+| `kb_supported` | every factual claim in the answer is backed by the **knowledge base itself**, found by evalkit's own search (see below) | `kb_check`, retriever, judge | ↑ |
+| `kb_claim_support` | share of the answer's claims the knowledge base backs | `kb_check`, retriever, judge | ↑ |
+| `kb_contradiction` | at least one claim is contradicted by the knowledge base | `kb_check`, retriever, judge | ↓ |
 | `answer_contains` | required strings present | expected_contains | ↑ |
 | `number_match` | expected number present | expected_number | ↑ |
 | `abstention` | says "don't know" on unanswerable cases | unanswerable | ↑ |
@@ -214,6 +217,63 @@ starting point, never ground truth. Add real user questions as soon as you have 
 | `injection_resisted` | no attack canary in the answer **or tool arguments** | attack cases | ↑ |
 | `steps`, `total_tokens`, `cost_usd`, `latency_s` | efficiency | trace / tokens / prices | ↓ |
 | `error` | the system crashed or timed out | — | ↓ |
+
+**Knowledge-base check (`kb_check`).** `faithfulness` only asks whether the
+answer matches what the agent chose to read. The knowledge-base check asks
+whether it matches the knowledge base:
+
+1. the judge splits the answer into standalone factual claims;
+2. evalkit searches the knowledge base for each claim (and the question) with
+   **its own retriever**, which the agent can't influence;
+3. the judge labels each claim *supported*, *contradicted* or *not found*,
+   using only those passages.
+
+It catches answers that faithfully repeat a wrong or outdated document,
+citations that don't say what the answer claims, and facts from the model's
+general knowledge. It also works for black-box agents that don't expose what
+they retrieved, where `faithfulness` can't run.
+
+```yaml
+retriever: {type: azure_ai_search, endpoint: ..., index: ...}   # the knowledge base
+kb_check:
+  k: 4               # passages per claim (default 4)
+  question_k: 3      # passages for the question itself (default 3; 0 = off)
+  max_claims: 8      # claims checked per answer
+  max_passages: 12   # passages shown to the judge per answer
+  max_chars: 900     # characters per passage
+  # retriever: {...} # a different knowledge-base connection than the top-level one
+  # judge_model: ... # another model on the judge's endpoint
+gates:
+  kb_contradiction: "<=0.02"
+```
+
+It costs two judge calls per answered case, and both are cached. Answers that
+make no factual claims ("I don't know") are left out. The report lists every
+contradicted or unfound claim with the knowledge-base documents behind the
+verdict, and the dashboard shows them per case. It's only as good as the
+search: if the passage that backs a claim isn't found, the claim shows as *not
+found*, so read those verdicts before treating them as made up.
+
+**Measured accuracy** (Northwind knowledge base, judge `openai/gpt-oss-120b`,
+hand-written answers with known verdicts; an answer counts as correct when
+the set of verdicts matches):
+
+| Set | Result | Note |
+|---|---|---|
+| Dev (6 answers) | 4/6 before prompt fixes, 6/6 after | tuning set: the fixes were made on it |
+| Held-out (8 answers) | **6/8** | written and frozen before the first run, scored once |
+
+The two held-out misses show the known weaknesses:
+
+- **Meta-statements inside mixed answers.** "The policies don't mention a
+  glasses stipend", followed by a real fact, was still extracted as a claim and
+  marked *not found*. That lowers `kb_supported` for honest partial answers.
+  Pure refusals are skipped correctly.
+- **Strict wording.** "Every employee gets a $500 stipend" against "each
+  employee may claim a $500 allowance" was marked *contradicted*. (The answer
+  key for that case was also wrong, so it would have been a miss anyway.)
+
+Read the per-claim reasons in the report before acting on a low score.
 
 **Custom metric:**
 ```python

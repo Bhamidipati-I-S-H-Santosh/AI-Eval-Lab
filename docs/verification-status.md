@@ -21,6 +21,7 @@ statuses. This page explains them and records exactly what was exercised.
 | `ollama` model | Live test against a local Ollama model (`EVALKIT_LIVE=1 pytest -k ollama`). Thinking models need a realistic `max_tokens`. |
 | `oauth2_client_credentials` auth | Real HTTP token exchange against a local token endpoint (form-encoded client credentials, caching, 401 handling). |
 | Server API + RBAC + OIDC | Starlette app tested in-process: API keys, OIDC bearer tokens signed with a real RSA key (signature, issuer, audience, expiry, role mapping), PKCE login state/nonce checks, security headers, audit trail. |
+| Knowledge-base check (`kb_check`) | Live against the Northwind knowledge base with a Groq judge (`openai/gpt-oss-120b`): hand-written answers with known verdicts, 6/8 on a held-out set scored once (details and known weaknesses in EVALKIT.md); and a re-score of the 45 real Northwind agent answers (117 claims: 112 supported, 0 contradicted, 5 not found). Not yet run against Azure AI Search or other hosted retrievers. |
 | Identity-aware testing (static ACLs) | End-to-end runs catch a leaking agent per identity via retrieved docs, tool results, citations and content. |
 | Local storage, audit log, PII redaction, egress allowlist | Unit and end-to-end tests, including torn writes and audit tampering detection. |
 

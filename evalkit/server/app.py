@@ -238,6 +238,13 @@ def create_app(cfg: dict | None = None):
         from ..secrets import redact
         red = bool((cfg.get("privacy") or {}).get("redact_ui", (cfg.get("privacy") or {}).get("redact_reports")))
         clean = (lambda t: redact_pii(redact(t or ""))[0]) if red else (lambda t: redact(t or ""))
+        def clean_scores(s: dict) -> dict:
+            kb = s.get("_kb")
+            if not kb:
+                return s
+            return {**s, "_kb": {**kb, "claims": [{**c, "claim": clean(c.get("claim")), "reason": clean(c.get("reason"))}
+                                                  for c in kb.get("claims") or []]}}
+
         out = []
         for (cid, rep_), r in latest.items():
             c, res = cases.get(cid, {"id": cid}), r.get("result") or {}
@@ -253,7 +260,7 @@ def create_app(cfg: dict | None = None):
                            "result": clean(t.get("result") or "")[:800]} for t in res.get("trace") or []][:30],
                 "retrieved": [{"id": d.get("id"), "score": d.get("score"),
                                "source": (d.get("metadata") or {}).get("source")} for d in res.get("retrieved") or []][:20],
-                "scores": scores.get((cid, rep_), {}),
+                "scores": clean_scores(scores.get((cid, rep_), {})),
             })
         return JSONResponse({"run_id": rid, "cases": out})
 

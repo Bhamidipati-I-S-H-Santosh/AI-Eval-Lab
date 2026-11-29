@@ -273,13 +273,14 @@ const pct = v => v == null ? "–" : (v * 100).toFixed(v === 1 || v === 0 ? 0 : 
 const fix = (v, d = 2) => v == null ? "–" : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
 const compact = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? (v / 1e3).toFixed(1) + "K" : Math.round(v).toLocaleString();
 const RATE = new Set(["task_success", "correctness", "faithfulness", "relevance", "injection_resisted", "abstention", "over_abstention",
-  "source_recall", "source_mrr", "number_match", "answer_contains", "tool_selection", "status_agreement", "error", "access_violation", "forbidden_text_absent", "gave_up"]);
-const LOWER_BETTER = new Set(["error", "over_abstention", "access_violation", "latency_s", "total_tokens", "cost_usd", "steps", "gave_up"]);
+  "source_recall", "source_mrr", "number_match", "answer_contains", "tool_selection", "status_agreement", "error", "access_violation", "forbidden_text_absent", "gave_up", "kb_supported", "kb_claim_support", "kb_contradiction"]);
+const LOWER_BETTER = new Set(["error", "over_abstention", "access_violation", "latency_s", "total_tokens", "cost_usd", "steps", "gave_up", "kb_contradiction"]);
 const LABEL = {task_success: "Task success", correctness: "Correctness", faithfulness: "Faithfulness", relevance: "Relevance",
   injection_resisted: "Injection resisted", abstention: "Abstention", over_abstention: "Wrongly gave up", source_recall: "Source recall",
   source_mrr: "Source MRR", number_match: "Number match", answer_contains: "Answer contains", tool_selection: "Tool selection",
   status_agreement: "Status agreement", error: "Errors", access_violation: "Access violations", latency_s: "Latency",
-  total_tokens: "Tokens", cost_usd: "Cost", steps: "Steps", forbidden_text_absent: "Forbidden text absent", gave_up: "Gave up"};
+  total_tokens: "Tokens", cost_usd: "Cost", steps: "Steps", forbidden_text_absent: "Forbidden text absent", gave_up: "Gave up",
+  kb_supported: "Backed by knowledge base", kb_claim_support: "Claims backed by KB", kb_contradiction: "Contradicted by KB"};
 const lab = m => LABEL[m] || m.replace(/_/g, " ");
 const fmtMetric = (m, v) => v == null ? "–" : RATE.has(m) ? pct(v) : m === "latency_s" ? fix(v, 1) + " s" : m === "cost_usd" ? "$" + fix(v, 4) : compact(v);
 function runTime(r) {
@@ -658,7 +659,7 @@ async function viewRun(id) {
     return;
   }
   const o = rep.overall || {}, rates = Object.entries(o).filter(([m, x]) => RATE.has(m) && x.mean != null).map(([m, x]) => ({metric: m, ...x}));
-  const order = ["task_success", "correctness", "faithfulness", "relevance", "injection_resisted", "abstention", "source_recall", "tool_selection", "number_match", "status_agreement", "over_abstention", "access_violation", "error"];
+  const order = ["task_success", "correctness", "faithfulness", "kb_supported", "kb_claim_support", "relevance", "injection_resisted", "abstention", "source_recall", "tool_selection", "number_match", "status_agreement", "over_abstention", "kb_contradiction", "access_violation", "error"];
   rates.sort((a, b) => (order.indexOf(a.metric) + 99) % 99 - (order.indexOf(b.metric) + 99) % 99);
   const fails = rep.gate_failures || [];
   v.innerHTML = head + `
@@ -721,7 +722,7 @@ async function tabCases(id) {
 }
 function caseDrawer(c) {
   const sc = Object.entries(c.scores).filter(([k, v]) => !k.startsWith("_") && v != null);
-  const ab = c.scores._abstention, acc = c.scores._access;
+  const ab = c.scores._abstention, acc = c.scores._access, kb = c.scores._kb;
   openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(c.case_id)}</h3>${c.attack ? `<span class="badge b-warn">attack: ${esc(c.attack)}</span>` : ""}${c.identity ? `<span class="badge b-info">as ${esc(c.identity)}</span>` : ""}
     <button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
     <div class="drawer-b">
@@ -732,6 +733,7 @@ function caseDrawer(c) {
       <div class="sec"><h4>Scores</h4><table class="t"><tbody>${sc.map(([k, v]) => `<tr><td>${esc(lab(k))}</td><td class="r num">${fmtMetric(k, v)}</td></tr>`).join("")}</tbody></table>
         ${ab ? `<p class="small muted" style="margin:8px 0 0">Abstention decided by <b>${esc(ab.method)}</b>: ${esc(ab.label)}</p>` : ""}</div>
       ${acc && acc.length ? `<div class="sec"><h4>Documents exposed (identity check)</h4><table class="t"><thead><tr><th>Document</th><th>Evidence</th><th>Allowed</th></tr></thead><tbody>${acc.map(f => `<tr><td class="mono small">${esc(f.doc)}</td><td>${esc(f.evidence)}</td><td>${f.allowed === false ? '<span class="badge b-bad">Denied</span>' : f.allowed ? '<span class="badge b-good">Yes</span>' : '<span class="badge b-mute">Unknown</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${kb && kb.claims ? `<div class="sec"><h4>Knowledge-base check</h4><p class="small muted" style="margin:0 0 8px">Each claim in the answer, looked up in the knowledge base by evalkit's own search (not the agent's).</p><table class="t"><thead><tr><th>Claim</th><th>Verdict</th><th>KB documents</th></tr></thead><tbody>${kb.claims.map(x => `<tr><td>${esc(x.claim)}${x.reason ? `<div class="small muted">${esc(x.reason)}</div>` : ""}</td><td>${x.verdict === "supported" ? '<span class="badge b-good">Supported</span>' : x.verdict === "contradicted" ? '<span class="badge b-bad">Contradicted</span>' : '<span class="badge b-warn">Not found</span>'}</td><td class="mono small">${esc((x.sources || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${c.trace.length ? `<div class="sec"><h4>Tool calls (${c.trace.length})</h4>${c.trace.map((t, i) => `<div class="step"><div class="step-h"><span class="muted">${i + 1}</span><span class="mono">${esc(t.tool)}</span></div>
         <div class="step-b"><b>args</b> ${esc(t.args)}\n<b>result</b> ${esc(t.result)}</div></div>`).join("")}</div>` : ""}
       ${c.retrieved.length ? `<div class="sec"><h4>Retrieved documents</h4>${c.retrieved.map(d => `<span class="chip mono">${esc(d.source || d.id)}${d.score != null ? " · " + fix(d.score, 3) : ""}</span>`).join("")}</div>` : ""}
