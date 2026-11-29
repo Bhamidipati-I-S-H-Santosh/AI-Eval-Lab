@@ -8,6 +8,7 @@ framework that emits OpenTelemetry traces.
 | Start here | |
 |---|---|
 | [Installation](installation.md) | pip extras, Docker, first run |
+| [Azure quickstart](azure-quickstart.md) | Foundry agent + Azure AI Search: ready-made configs, fill in `.env` and run |
 | [Configuration](configuration.md) | every config block, with examples |
 | [What is verified](verification-status.md) | which integrations were run live vs. tested with fakes |
 

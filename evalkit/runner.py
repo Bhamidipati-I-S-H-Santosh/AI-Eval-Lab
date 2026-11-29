@@ -61,6 +61,8 @@ def load_config(path: str | Path) -> dict:
 
 # ---------- setup ----------
 def build_from_config(cfg: dict, on_usage=None):
+    from .config import require_settings
+    require_settings(cfg)                    # list every unset ${VAR} at once
     for m in cfg.get("custom_metrics", []):  # importing registers them
         import_object(m) if ":" in m else __import__(m)
     retriever = build_retriever(cfg["retriever"]) if cfg.get("retriever") else None
@@ -90,9 +92,17 @@ def build_cases(cfg: dict, retriever, judge) -> list[TestCase]:
             save_cases(cases, out)
             print(f"Generated {len(cases)} cases -> {out}  (review them before trusting scores)")
     elif ds.get("path"):
-        raise ConfigError(f"dataset.path '{ds['path']}' does not exist")
+        example = Path(ds["path"]).with_name(Path(ds["path"]).stem + ".example.jsonl")
+        hint = (f" Copy {example} to it and write your own questions, or draft them from the knowledge base: "
+                f"python -m evalkit generate {cfg.get('_path', 'CONFIG')} --n 30 --unanswerable 5 --out {ds['path']}"
+                if example.exists() else "")
+        raise ConfigError(f"dataset.path '{ds['path']}' does not exist.{hint}")
     else:
         raise ConfigError("dataset needs an existing 'path' or a 'generate' block")
+    placeholders = [c.id for c in cases if "REPLACE" in (c.input or "")]
+    if placeholders:
+        raise ConfigError(f"{len(placeholders)} test cases still contain the example placeholders "
+                          f"({', '.join(placeholders[:5])}): replace them with real questions and answers")
     if ds.get("tags"):
         cases = [c for c in cases if set(ds["tags"]) & set(c.tags)]
     if ds.get("limit"):

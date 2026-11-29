@@ -7,6 +7,8 @@ settings.
 from __future__ import annotations
 
 import difflib
+import os
+import re
 
 from .errors import ConfigError
 
@@ -25,6 +27,38 @@ _TYPES = {"system": dict, "retriever": dict, "dataset": dict, "judge": dict, "ab
 def _suggest(key: str, options) -> str:
     close = difflib.get_close_matches(key, sorted(options), n=1)
     return f" (did you mean '{close[0]}'?)" if close else ""
+
+
+_UNSET_REF = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")      # ${VAR} without a :-default
+
+
+def missing_settings(cfg: dict) -> list[str]:
+    """Environment variables the config needs (referenced as ${VAR}, no default) that are unset or empty."""
+    names: list[str] = []
+
+    def walk(v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if not str(k).startswith("_"):
+                    walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            for n in _UNSET_REF.findall(v):
+                if not os.environ.get(n) and n not in names:
+                    names.append(n)
+    walk(cfg)
+    return names
+
+
+def require_settings(cfg: dict) -> None:
+    """Fail once, listing every missing setting, instead of on the first plugin that needs one."""
+    missing = missing_settings(cfg)
+    if missing:
+        raise ConfigError(f"{cfg.get('_path') or 'the config'} is not configured yet. Set these in .env "
+                          "(or the environment), then run it again:\n  - " + "\n  - ".join(missing)
+                          + "\nEach one is described in .env.example.")
 
 
 def validate_config(cfg: dict) -> None:

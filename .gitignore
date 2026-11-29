@@ -11,3 +11,6 @@ results/evalkit/
 build/
 dist/
 *.egg-info/
+
+# Your own Azure test questions (may contain internal content)
+examples/azure/cases.jsonl

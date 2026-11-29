@@ -1,0 +1,69 @@
+# Evaluate an Azure AI Foundry agent that answers from an Azure AI Search knowledge base.
+#
+# Nothing to edit in this file: every connection detail comes from .env
+# (see the "Azure" block in .env.example and docs/azure-quickstart.md).
+#
+#   python -m evalkit validate examples/azure/agent.yaml          # lists any setting still missing
+#   python -m evalkit plugins health examples/azure/agent.yaml    # can it reach the agent, index and judge?
+#   python -m evalkit smoke examples/azure/agent.yaml --n 3       # 3 questions, raw output: check it first
+#   python -m evalkit run examples/azure/agent.yaml               # full run; the dashboard opens on it
+#
+# Sign-in: no keys by default. Uses your `az login` locally, or a managed /
+# workload identity on a server (Microsoft Entra ID for all three services).
+
+name: azure-foundry-agent
+
+system:                       # the agent under test
+  type: azure_foundry         # classic Foundry Agent Service (agent ids look like asst_...)
+  endpoint: ${AZURE_AI_PROJECT_ENDPOINT}
+  agent_id: ${AZURE_AI_AGENT_ID}
+  timeout: 180
+  delete_threads: true        # test conversations are removed from the project afterwards
+
+retriever:                    # the knowledge base: used for the knowledge-base check and test generation
+  type: azure_ai_search
+  endpoint: ${AZURE_SEARCH_ENDPOINT}
+  index: ${AZURE_SEARCH_INDEX}
+  auth: { type: entra_id }    # needs "Search Index Data Reader" on the search service
+  # api_key: ${AZURE_SEARCH_KEY}   # alternative to Entra ID: a query key (remove the auth line)
+  mode: ${AZURE_SEARCH_MODE:-keyword}                     # keyword | semantic | hybrid | vector
+  semantic_configuration: ${AZURE_SEARCH_SEMANTIC_CONFIG:-}
+  vector_fields: ${AZURE_SEARCH_VECTOR_FIELDS:-}          # comma-separated, for hybrid / vector
+  text_field: ${AZURE_SEARCH_TEXT_FIELD:-content}
+  id_field: ${AZURE_SEARCH_ID_FIELD:-id}
+  source_field: ${AZURE_SEARCH_SOURCE_FIELD:-metadata_storage_name}   # document name, matched to expected_sources
+
+dataset:
+  path: examples/azure/cases.jsonl     # copy cases.example.jsonl, or: evalkit generate (see the quickstart)
+
+judge:                        # the examiner, inside your own Azure tenant
+  provider: azure_openai
+  azure_endpoint: ${AZURE_OPENAI_ENDPOINT}
+  model: ${AZURE_OPENAI_JUDGE_DEPLOYMENT}   # deployment name; ideally a different model from the agent's
+  api_version: ${AZURE_OPENAI_API_VERSION:-2024-10-21}
+  auth: { type: entra_id }    # needs "Cognitive Services OpenAI User" on the Azure OpenAI resource
+  cache: plain                # judge prompts contain your data: use `encrypted` + cache_key for real data
+
+abstention:
+  method: judge               # the judge decides whether an answer is a genuine "I don't know"
+
+kb_check:                     # verify every claim against the knowledge base with evalkit's own search
+  k: 4
+
+run:
+  repeats: 1                  # use 3 for numbers you will quote: agents answer differently each time
+  concurrency: 2
+  retries: { max_attempts: 3, backoff_s: 5, max_backoff_s: 60 }
+
+privacy:                      # evaluation data may only go to these hosts (your Azure services)
+  allowed_hosts: ["*.services.ai.azure.com", "*.search.windows.net", "*.openai.azure.com",
+                  "*.cognitiveservices.azure.com", "login.microsoftonline.com"]
+
+gates:
+  task_success: ">=0.85"
+  faithfulness: ">=0.90"
+  kb_contradiction: "<=0.02"
+  abstention: ">=0.80"
+  error: "<=0.02"
+
+output_dir: results/evalkit

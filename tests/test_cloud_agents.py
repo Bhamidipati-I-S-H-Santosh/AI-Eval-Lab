@@ -367,7 +367,8 @@ def test_azure_foundry_preview_sdk_method_names():
 
 
 def test_azure_foundry_without_sdk_raises_dependency_error():
-    if "azure.ai.projects" in sys.modules:
+    import importlib.util
+    if "azure.ai.projects" in sys.modules or importlib.util.find_spec("azure.ai.projects") is not None:
         pytest.skip("azure-ai-projects installed")
     with pytest.raises(PluginDependencyError, match="evalkit\\[azure\\]"):
         REGISTRY.build("system", {k: v for k, v in AZ.items()})

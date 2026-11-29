@@ -1,0 +1,40 @@
+# Test the Azure AI Search knowledge base on its own (no agent, no judge).
+#
+# Sends each test question straight to the index and scores whether the
+# documents named in `expected_sources` come back, and how high they rank.
+# Fast and cheap. Use it to tell search problems from agent problems:
+#   good scores here but poor agent answers -> fix the agent's instructions or model
+#   poor scores here                        -> fix the index (chunking, semantic config, vectors)
+#
+#   python -m evalkit run examples/azure/knowledge_base.yaml
+
+name: azure-knowledge-base
+
+retriever:
+  type: azure_ai_search
+  endpoint: ${AZURE_SEARCH_ENDPOINT}
+  index: ${AZURE_SEARCH_INDEX}
+  auth: { type: entra_id }
+  # api_key: ${AZURE_SEARCH_KEY}
+  mode: ${AZURE_SEARCH_MODE:-keyword}
+  semantic_configuration: ${AZURE_SEARCH_SEMANTIC_CONFIG:-}
+  vector_fields: ${AZURE_SEARCH_VECTOR_FIELDS:-}
+  text_field: ${AZURE_SEARCH_TEXT_FIELD:-content}
+  id_field: ${AZURE_SEARCH_ID_FIELD:-id}
+  source_field: ${AZURE_SEARCH_SOURCE_FIELD:-metadata_storage_name}
+
+dataset:
+  path: examples/azure/cases.jsonl
+
+run:
+  k: 5                        # results fetched per question
+  concurrency: 4
+
+privacy:
+  allowed_hosts: ["*.search.windows.net", "login.microsoftonline.com"]
+
+gates:
+  source_recall: ">=0.85"
+  error: "<=0.02"
+
+output_dir: results/evalkit

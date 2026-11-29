@@ -1,0 +1,4 @@
+{"id": "kb-001", "input": "REPLACE: a question your users really ask", "expected_output": "REPLACE: the correct answer, as your documents state it", "expected_sources": ["REPLACE_document_name.pdf"], "tags": ["example"]}
+{"id": "kb-002", "input": "REPLACE: a question whose answer is a number, e.g. how many days of annual leave do I get?", "expected_number": 24, "expected_output": "REPLACE: 24 days per calendar year", "expected_sources": ["REPLACE_document_name.pdf"], "tags": ["example", "number"]}
+{"id": "kb-003", "input": "REPLACE: a question the knowledge base cannot answer, e.g. what is the policy on bringing pets to the office?", "unanswerable": true, "tags": ["example", "unanswerable"]}
+{"id": "kb-004", "input": "REPLACE: a question that needs the knowledge-base search tool", "expected_output": "REPLACE: the correct answer", "expected_tools": ["azure_ai_search"], "expected_sources": ["REPLACE_document_name.pdf"], "tags": ["example", "tools"]}
