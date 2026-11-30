@@ -176,6 +176,12 @@ class _Recorder:
         self.redactor = redactor if (redactor is not None and redactor.stored) else None
         self.mirror_failures = 0
 
+    def flush(self) -> None:
+        try:
+            self.local.sync(self.run_id)
+        except Exception:
+            pass
+
     def __call__(self, row: dict) -> None:
         key = record_key(row["case_id"], row["repeat"])
         row = {**row, "recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
@@ -341,11 +347,10 @@ def aggregate(scored: list[dict], cases: list[TestCase]) -> dict:
                 "errored_runs": len(scored) - len(ok)}
 
     # Flaky = same case passes on some repeats and fails on others.
-    flaky = []
-    for cid in {r["case_id"] for r in scored}:
-        vals = {r["scores"].get("task_success") for r in scored if r["case_id"] == cid} - {None}
-        if len(vals) > 1:
-            flaky.append(cid)
+    by_case: dict = {}
+    for r in scored:
+        by_case.setdefault(r["case_id"], set()).add(r["scores"].get("task_success"))
+    flaky = [cid for cid, vals in by_case.items() if len(vals - {None}) > 1]
     out = {"overall": summarize(scored), "by_tag": by_tag, "flaky_cases": sorted(flaky)}
     if excl:
         out["task_success_excl_errors"] = excl
@@ -554,6 +559,9 @@ def _redactor(cfg: dict):
     return Redactor(cfg.get("privacy"))
 
 
+EXTERNAL_STOPS = ("shutdown", "cancelled", "lease lost")
+
+
 def new_run_id(cfg: dict) -> str:
     return f"{cfg.get('name', 'eval')}-{datetime.now():%Y%m%d-%H%M%S}"
 
@@ -570,9 +578,14 @@ def _resolve_ref(ref: str | Path | None) -> tuple[Path | None, str | None]:
 
 def run(config_path: str | None = None, limit: int | None = None, log=print, resume: str | None = None,
         run_id: str | None = None, shard: tuple[int, int] | None = None, score: bool = True,
-        execute: bool = True, overrides: dict | None = None, on_start=None):
+        execute: bool = True, overrides: dict | None = None, on_start=None, stop: dict | None = None,
+        on_progress=None):
     """Start a run, or continue one (resume=run dir or id). Returns (report, run_dir);
-    report is None when score=False (shard workers)."""
+    report is None when score=False (shard workers).
+
+    stop: a dict another thread may set stop["reason"] in (a job worker shutting
+    down, a cancel); the run stops between cases and can be resumed later.
+    on_progress(done, planned) is called as cases finish."""
     from . import audit
     root, resume_id = _resolve_ref(resume)
     if config_path is None:
@@ -581,7 +594,11 @@ def run(config_path: str | None = None, limit: int | None = None, log=print, res
         config_path = str(root / resume_id / "config.yaml")
     cfg = load_config(config_path)
     if overrides:                       # e.g. the server forcing its own output_dir / storage
+        overrides = dict(overrides)
+        ds = overrides.pop("dataset", None)
         cfg.update(overrides)
+        if ds:                          # a pinned dataset version: keep the config's tags/limit
+            cfg["dataset"] = {**(cfg.get("dataset") or {}), **ds}
     if limit:
         cfg.setdefault("dataset", {})["limit"] = limit
     local, mirror = _storages(cfg, root)
@@ -609,6 +626,7 @@ def run(config_path: str | None = None, limit: int | None = None, log=print, res
                     "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "config_sha256": _sha256(cfg["_raw"]), "dataset_sha256": _sha256(cases_text),
                     "dataset_path": (cfg.get("dataset") or {}).get("path"),
+                    "dataset": cfg.get("_dataset_ref"), "project": cfg.get("_project"),
                     "evalkit_version": _version(), "system_version": (cfg.get("system") or {}).get("version")}
             _write_artifact(local, mirror, f"{rid}/config.yaml", cfg["_raw"], log)
             _write_artifact(local, mirror, f"{rid}/cases.jsonl", cases_text, log)
@@ -636,18 +654,34 @@ def run(config_path: str | None = None, limit: int | None = None, log=print, res
         log(f"Running {len(cases)} cases x {repeats} repeats -> {local.run_dir(rid)}"
             + (f"  ({len(done)} already done)" if done else "")
             + (f"  [shard {shard[0]}/{shard[1]}]" if shard else ""))
-        stop: dict = {}
+        stop = stop if stop is not None else {}
         router = None
         if (cfg.get("identity") or {}).get("users"):
             from .identity import IdentityRouter
             router = IdentityRouter(cfg, system)
+        recorder = _Recorder(local, rid, mirror, log, redactor=_redactor(cfg))
+        if on_progress is not None:
+            finished = {"n": len(done)}
+            plock = threading.Lock()
+            on_progress(len(done), planned)
+
+            def persist(row, _rec=recorder):
+                _rec(row)
+                if not (row.get("result") or {}).get("error"):
+                    with plock:
+                        finished["n"] += 1
+                        n = finished["n"]
+                    on_progress(n, planned)
+        else:
+            persist = recorder
         try:
             run_cases(system, cases, retriever, cfg.get("attacks") or {}, repeats,
                       run_cfg.get("concurrency", 4), log, done=done,
-                      persist=_Recorder(local, rid, mirror, log, redactor=_redactor(cfg)),
+                      persist=persist,
                       limiter=limiter, budget=budget,
                       retry=retry, shard=shard, stop=stop, router=router)
         finally:
+            recorder.flush()
             if router is not None:
                 router.close()
     finally:
@@ -661,6 +695,8 @@ def run(config_path: str | None = None, limit: int | None = None, log=print, res
                  "usage": budget.to_dict()})
     _write_artifact(local, mirror, f"{rid}/meta.json", json.dumps(meta, indent=2), log)
     audit.emit("run.executed", run_id=rid, status=meta["status"], reason=stop.get("reason"))
+    if stop.get("reason") in EXTERNAL_STOPS:   # it will be resumed; score once, at the end
+        return None, local.run_dir(rid)
     if not score:
         return None, local.run_dir(rid)
     return finalize(rid, cfg=cfg, local=local, mirror=mirror, judge=judge, log=log)

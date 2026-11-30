@@ -1,14 +1,24 @@
 image:
   repository: registry.corp.example/evalkit      # push the image you built from the Dockerfile
-  tag: "0.2.0"
+  tag: "0.3.0"
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# With local storage keep 1 replica (runs and the job queue live on one pod).
-# With shared storage (s3 / azure_blob / gcs / postgres) you may run more, but
-# each pod has its own job queue: use one replica for the API and scale runs
-# with the CLI's --shard workers (see docs/deployment.md).
+# API replicas. The job queue, projects, datasets, reviews and the audit trail
+# live in the control-plane database (serverConfig.database). With PostgreSQL
+# there and shared result storage (s3 / azure_blob / gcs / postgres) you can run
+# several API replicas and worker replicas; with the default SQLite file and
+# local storage keep 1 replica and workers.replicaCount 0 (docs/enterprise.md).
 replicaCount: 1
+
+# Dedicated job workers (`evalkit worker`), scaled separately from the API.
+workers:
+  replicaCount: 0          # e.g. 3 with PostgreSQL + shared storage
+  slots: 2                 # jobs per worker pod
+  drainSeconds: 60         # keep in sync with serverConfig.workers.drain_seconds
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
 
 serviceAccount:
   create: true
@@ -27,7 +37,9 @@ serverConfig: |
   datasets_dir: /data/datasets
   public_url: https://evalkit.corp.example
   session_secret: ${EVALKIT_SESSION_SECRET}
-  max_parallel_runs: 2
+  # control plane: jobs, projects, datasets, reviews, audit (PostgreSQL for >1 replica)
+  database: {url: "${EVALKIT_DATABASE_URL:-sqlite:////data/runs/_platform/evalkit.db}"}
+  workers: {enabled: true, slots: 2, lease_seconds: 60, drain_seconds: 60, max_attempts: 3}
   auth:
     mode: oidc
     oidc:

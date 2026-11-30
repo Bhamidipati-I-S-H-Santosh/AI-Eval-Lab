@@ -20,8 +20,20 @@ configs_dir: /etc/evalkit/configs     # the only eval configs the API may start
 datasets_dir: /data/datasets
 public_url: https://evalkit.corp.example
 session_secret: ${EVALKIT_SESSION_SECRET}
-max_parallel_runs: 2
 max_upload_mb: 20
+
+# Control plane: the shared job queue, projects and access, dataset versions,
+# human reviews and the audit trail. PostgreSQL lets several API servers and
+# workers share it (docs/enterprise.md); the default is a SQLite file for one host.
+database:
+  url: ${EVALKIT_DATABASE_URL:-sqlite:////data/runs/_platform/evalkit.db}
+workers:
+  enabled: true          # run jobs in the API process too (false: API only, use `evalkit worker`)
+  slots: 2               # jobs at once per process
+  lease_seconds: 60      # a crashed worker's job is taken over after this long
+  drain_seconds: 60      # on shutdown: let running jobs finish this long, then hand them back
+  max_attempts: 3
+review: {threshold: 0.5, min_n: 20}    # judge-agreement: pass/fail threshold, reviews needed
 
 auth:
   mode: oidc
@@ -31,6 +43,7 @@ auth:
     client_id: ${OIDC_CLIENT_ID}      # dashboard sign-in (authorization code + PKCE)
     client_secret: ${OIDC_CLIENT_SECRET:-}
     roles_claim: roles                # Entra app roles; Okta/Keycloak often use 'groups'
+    groups_claim: groups              # IdP groups, for project membership by group
     role_map: {EvalAdmins: admin, EvalRunners: runner, EvalViewers: viewer}
     default_role: viewer
   api_keys:                           # CI pipelines and OTLP exporters (>= 16 chars, from secrets)

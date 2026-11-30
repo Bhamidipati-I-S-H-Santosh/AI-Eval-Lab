@@ -5,7 +5,9 @@ metadata:
   labels: {{- include "evalkit.labels" . | nindent 4 }}
 spec:
   type: {{ .Values.service.type }}
-  selector: {{- include "evalkit.selectorLabels" . | nindent 4 }}
+  selector:
+    {{- include "evalkit.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: api
   ports:
     - {name: http, port: {{ .Values.service.port }}, targetPort: http, protocol: TCP}
 ---

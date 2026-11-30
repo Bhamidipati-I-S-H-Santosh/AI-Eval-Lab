@@ -37,4 +37,17 @@ class BudgetExceededError(EvalkitError):
 
 
 class AccessDeniedError(EvalkitError):
-    """The caller is not allowed to perform this action (RBAC)."""
+    """The caller is not allowed to perform this action (RBAC). status is the
+    HTTP status the API answers with (403, or 404 to hide that a resource exists)."""
+
+    def __init__(self, message: str = "", status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class ConflictError(EvalkitError):
+    """The request conflicts with the current state (e.g. dataset leakage)."""
+
+    def __init__(self, message: str, detail: dict | None = None):
+        super().__init__(message)
+        self.detail = detail or {}

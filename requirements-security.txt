@@ -1,0 +1,12 @@
+# Supply-chain and SAST tools, used by scripts/supply_chain_check.py and
+# .github/workflows/supply-chain.yml. Install them in their OWN virtualenv,
+# not in the evalkit environment, so the scanners do not end up in the SBOM:
+#
+#   python -m venv .venv-security
+#   .venv-security/bin/pip install -r requirements-security.txt      (Windows: .venv-security\Scripts\pip)
+#
+# Exact pins so local runs and CI use the same rules and the same SBOM format.
+# Bump them deliberately (and re-run the script) rather than floating.
+pip-audit==2.10.1        # dependency vulnerabilities (PyPI advisory DB / OSV)
+bandit==1.9.4            # Python SAST
+cyclonedx-bom==9.0.0     # CycloneDX SBOM of a Python environment (cyclonedx-py)

@@ -1,0 +1,57 @@
+# Kyverno: the same rule as sigstore-cluster-image-policy.yaml, for clusters
+# that run Kyverno instead of the Sigstore policy-controller. Use one, not both.
+#
+#   kubectl apply -f deploy/policies/kyverno-verify-images.yaml
+#
+# Pods whose image matches imageReferences are admitted only if the image is
+# signed keylessly by this repo's supply-chain.yml workflow for a v* tag and
+# carries a signed CycloneDX SBOM attestation from the same identity. Kyverno
+# also rewrites the tag to the verified digest (mutateDigest), so what runs is
+# exactly what was verified.
+#
+# Written for Kyverno 1.13+ (rule-level failureAction). On older versions,
+# remove failureAction and set spec.validationFailureAction: Enforce instead.
+# Forks: change imageReferences and subject to your registry / repo.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: evalkit-verify-image
+  annotations:
+    policies.kyverno.io/title: Only signed evalkit images
+    policies.kyverno.io/category: Software Supply Chain Security
+    policies.kyverno.io/description: >-
+      evalkit images must be signed by the repository's release workflow
+      (GitHub OIDC keyless, Sigstore) and carry a CycloneDX SBOM attestation.
+spec:
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: signed-by-release-workflow
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/bhamidipati-i-s-h-santosh/ai-eval-lab*"
+          failureAction: Enforce
+          required: true
+          verifyDigest: true
+          mutateDigest: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: "https://github.com/Bhamidipati-I-S-H-Santosh/AI-Eval-Lab/.github/workflows/supply-chain.yml@refs/tags/v*"
+                    rekor:
+                      url: https://rekor.sigstore.dev
+          attestations:
+            - type: https://cyclonedx.org/bom
+              attestors:
+                - entries:
+                    - keyless:
+                        issuer: https://token.actions.githubusercontent.com
+                        subject: "https://github.com/Bhamidipati-I-S-H-Santosh/AI-Eval-Lab/.github/workflows/supply-chain.yml@refs/tags/v*"
+                        rekor:
+                          url: https://rekor.sigstore.dev

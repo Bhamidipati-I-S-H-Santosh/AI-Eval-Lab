@@ -1,0 +1,525 @@
+{
+  "peak": {
+    "configuration": {
+      "jobs": 4,
+      "cases_per_job": 2000,
+      "workers": 2,
+      "slots_per_worker": 2,
+      "concurrency_per_job": 16,
+      "agent_latency_ms": 50,
+      "agent_error_rate": 0.01,
+      "agent_servers": 4,
+      "retries": 2,
+      "arrival": "burst",
+      "arrival_gap_s": null,
+      "lease_seconds": 10.0,
+      "kill_worker": false,
+      "price_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "results": {
+      "wall_seconds": 12.74,
+      "evaluations": 8000,
+      "throughput_per_s": 627.8,
+      "theoretical_max_per_s": 1280.0,
+      "efficiency": 0.49,
+      "jobs_finished": 4,
+      "jobs_failed": 0,
+      "case_failure_rate_after_retries": 0.0,
+      "agent_latency_s": {
+        "p50": 0.055,
+        "p95": 0.078,
+        "p99": 0.114,
+        "mean": 0.0648
+      },
+      "queue_wait_s": {
+        "p50": 0.1655,
+        "max": 0.188
+      },
+      "job_duration_s": {
+        "p50": 12.34,
+        "max": 12.43
+      },
+      "worker_cpu_percent_of_one_core": {
+        "mean": 271.0,
+        "peak": 396.8
+      },
+      "worker_cpu_percent_of_machine": {
+        "mean": 22.6,
+        "peak": 33.1
+      },
+      "machine_cpu_percent": {
+        "mean": 39.5,
+        "peak": 54.3
+      },
+      "worker_rss_mb_total": {
+        "mean": 114.2,
+        "peak": 132.0
+      },
+      "tokens": {
+        "input": 2807324,
+        "output": 640709,
+        "per_evaluation": 431.0
+      },
+      "cost_usd": {
+        "total": 18.0326,
+        "per_evaluation": 0.0022541,
+        "per_1000_evaluations": 2.2541
+      },
+      "duplicate_successful_records": 0,
+      "job_attempts_total": 4,
+      "failover": null,
+      "control_plane_ops": {
+        "jobs": 200,
+        "seconds": 0.138,
+        "jobs_per_s": 1451.8,
+        "note": "claim + heartbeat + complete, one client, same database"
+      },
+      "database_size_mb": 0.21
+    },
+    "environment": {
+      "os": "Windows 10 (10.0.26300)",
+      "machine": "AMD64",
+      "python": "3.11.9",
+      "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+      "logical_cpus": 12,
+      "database": "sqlite:results\\bench\\published\\20261130-125316\\peak-r3-20261130-125347\\control.db (SQLite 3.45.1)",
+      "ram_gb": 15.6,
+      "physical_cpus": 10,
+      "evalkit": "0.3.0"
+    },
+    "output_dir": "results\\bench\\published\\20261130-125316\\peak-r3-20261130-125347",
+    "all_runs_throughput_per_s": [
+      603.5,
+      627.8,
+      643.7
+    ],
+    "all_runs_p95_s": [
+      0.078,
+      0.078,
+      0.077
+    ]
+  },
+  "scale-out": {
+    "configuration": {
+      "jobs": 8,
+      "cases_per_job": 1000,
+      "workers": 4,
+      "slots_per_worker": 2,
+      "concurrency_per_job": 16,
+      "agent_latency_ms": 50,
+      "agent_error_rate": 0.01,
+      "agent_servers": 8,
+      "retries": 2,
+      "arrival": "burst",
+      "arrival_gap_s": null,
+      "lease_seconds": 10.0,
+      "kill_worker": false,
+      "price_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "results": {
+      "wall_seconds": 8.69,
+      "evaluations": 8000,
+      "throughput_per_s": 921.1,
+      "theoretical_max_per_s": 2560.0,
+      "efficiency": 0.36,
+      "jobs_finished": 8,
+      "jobs_failed": 0,
+      "case_failure_rate_after_retries": 0.0,
+      "agent_latency_s": {
+        "p50": 0.057,
+        "p95": 0.082,
+        "p99": 1.091,
+        "mean": 0.0693
+      },
+      "queue_wait_s": {
+        "p50": 0.221,
+        "max": 0.26
+      },
+      "job_duration_s": {
+        "p50": 7.865,
+        "max": 8.36
+      },
+      "worker_cpu_percent_of_one_core": {
+        "mean": 478.3,
+        "peak": 693.7
+      },
+      "worker_cpu_percent_of_machine": {
+        "mean": 39.9,
+        "peak": 57.8
+      },
+      "machine_cpu_percent": {
+        "mean": 59.9,
+        "peak": 88.0
+      },
+      "worker_rss_mb_total": {
+        "mean": 190.4,
+        "peak": 216.3
+      },
+      "tokens": {
+        "input": 2808852,
+        "output": 638441,
+        "per_evaluation": 430.9
+      },
+      "cost_usd": {
+        "total": 18.0032,
+        "per_evaluation": 0.0022504,
+        "per_1000_evaluations": 2.2504
+      },
+      "duplicate_successful_records": 0,
+      "job_attempts_total": 8,
+      "failover": null,
+      "control_plane_ops": {
+        "jobs": 200,
+        "seconds": 0.147,
+        "jobs_per_s": 1362.6,
+        "note": "claim + heartbeat + complete, one client, same database"
+      },
+      "database_size_mb": 0.21
+    },
+    "environment": {
+      "os": "Windows 10 (10.0.26300)",
+      "machine": "AMD64",
+      "python": "3.11.9",
+      "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+      "logical_cpus": 12,
+      "database": "sqlite:results\\bench\\published\\20261130-125316\\scale-out-r2-20261130-125410\\control.db (SQLite 3.45.1)",
+      "ram_gb": 15.6,
+      "physical_cpus": 10,
+      "evalkit": "0.3.0"
+    },
+    "output_dir": "results\\bench\\published\\20261130-125316\\scale-out-r2-20261130-125410",
+    "all_runs_throughput_per_s": [
+      913.2,
+      921.1,
+      935.8
+    ],
+    "all_runs_p95_s": [
+      0.083,
+      0.082,
+      0.08
+    ]
+  },
+  "sustained": {
+    "configuration": {
+      "jobs": 12,
+      "cases_per_job": 500,
+      "workers": 2,
+      "slots_per_worker": 2,
+      "concurrency_per_job": 16,
+      "agent_latency_ms": 50,
+      "agent_error_rate": 0.01,
+      "agent_servers": 8,
+      "retries": 2,
+      "arrival": "steady",
+      "arrival_gap_s": 4.0,
+      "lease_seconds": 10.0,
+      "kill_worker": false,
+      "price_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "results": {
+      "wall_seconds": 48.37,
+      "evaluations": 6000,
+      "throughput_per_s": 124.1,
+      "theoretical_max_per_s": 1280.0,
+      "efficiency": 0.097,
+      "jobs_finished": 12,
+      "jobs_failed": 0,
+      "case_failure_rate_after_retries": 0.0,
+      "agent_latency_s": {
+        "p50": 0.055,
+        "p95": 0.078,
+        "p99": 0.1,
+        "mean": 0.0662
+      },
+      "queue_wait_s": {
+        "p50": 0.062,
+        "max": 0.167
+      },
+      "job_duration_s": {
+        "p50": 3.26,
+        "max": 4.38
+      },
+      "worker_cpu_percent_of_one_core": {
+        "mean": 59.6,
+        "peak": 137.1
+      },
+      "worker_cpu_percent_of_machine": {
+        "mean": 5.0,
+        "peak": 11.4
+      },
+      "machine_cpu_percent": {
+        "mean": 17.5,
+        "peak": 42.6
+      },
+      "worker_rss_mb_total": {
+        "mean": 87.2,
+        "peak": 92.0
+      },
+      "tokens": {
+        "input": 2105440,
+        "output": 480172,
+        "per_evaluation": 430.9
+      },
+      "cost_usd": {
+        "total": 13.5189,
+        "per_evaluation": 0.0022532,
+        "per_1000_evaluations": 2.2531
+      },
+      "duplicate_successful_records": 0,
+      "job_attempts_total": 12,
+      "failover": null,
+      "control_plane_ops": {
+        "jobs": 200,
+        "seconds": 0.144,
+        "jobs_per_s": 1386.4,
+        "note": "claim + heartbeat + complete, one client, same database"
+      },
+      "database_size_mb": 0.22
+    },
+    "environment": {
+      "os": "Windows 10 (10.0.26300)",
+      "machine": "AMD64",
+      "python": "3.11.9",
+      "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+      "logical_cpus": 12,
+      "database": "sqlite:results\\bench\\published\\20261130-125316\\sustained-r2-20261130-125520\\control.db (SQLite 3.45.1)",
+      "ram_gb": 15.6,
+      "physical_cpus": 10,
+      "evalkit": "0.3.0"
+    },
+    "output_dir": "results\\bench\\published\\20261130-125316\\sustained-r2-20261130-125520",
+    "all_runs_throughput_per_s": [
+      122.6,
+      124.1,
+      125.5
+    ],
+    "all_runs_p95_s": [
+      0.079,
+      0.078,
+      0.078
+    ]
+  },
+  "failover": {
+    "configuration": {
+      "jobs": 4,
+      "cases_per_job": 2000,
+      "workers": 3,
+      "slots_per_worker": 2,
+      "concurrency_per_job": 16,
+      "agent_latency_ms": 50,
+      "agent_error_rate": 0.01,
+      "agent_servers": 4,
+      "retries": 2,
+      "arrival": "burst",
+      "arrival_gap_s": null,
+      "lease_seconds": 10.0,
+      "kill_worker": true,
+      "price_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "results": {
+      "wall_seconds": 20.4,
+      "evaluations": 8000,
+      "throughput_per_s": 392.1,
+      "theoretical_max_per_s": 1280.0,
+      "efficiency": 0.306,
+      "jobs_finished": 4,
+      "jobs_failed": 0,
+      "case_failure_rate_after_retries": 0.0,
+      "agent_latency_s": {
+        "p50": 0.053,
+        "p95": 0.076,
+        "p99": 0.091,
+        "mean": 0.0627
+      },
+      "queue_wait_s": {
+        "p50": 0.1835,
+        "max": 0.191
+      },
+      "job_duration_s": {
+        "p50": 14.995,
+        "max": 20.11
+      },
+      "worker_cpu_percent_of_one_core": {
+        "mean": 164.9,
+        "peak": 289.0
+      },
+      "worker_cpu_percent_of_machine": {
+        "mean": 13.7,
+        "peak": 24.1
+      },
+      "machine_cpu_percent": {
+        "mean": 27.3,
+        "peak": 45.1
+      },
+      "worker_rss_mb_total": {
+        "mean": 112.5,
+        "peak": 156.5
+      },
+      "tokens": {
+        "input": 2807639,
+        "output": 641013,
+        "per_evaluation": 431.1
+      },
+      "cost_usd": {
+        "total": 18.0381,
+        "per_evaluation": 0.0022548,
+        "per_1000_evaluations": 2.2548
+      },
+      "duplicate_successful_records": 0,
+      "job_attempts_total": 6,
+      "failover": {
+        "killed_pid": 25816,
+        "killed_at_progress": 2956,
+        "jobs_on_killed_worker": 2,
+        "jobs_reclaimed": 2,
+        "lease_expired_within_s": 10.0,
+        "seconds_until_first_reclaim": 9.83,
+        "lease_seconds": 10.0
+      },
+      "control_plane_ops": {
+        "jobs": 200,
+        "seconds": 0.156,
+        "jobs_per_s": 1282.4,
+        "note": "claim + heartbeat + complete, one client, same database"
+      },
+      "database_size_mb": 0.21
+    },
+    "environment": {
+      "os": "Windows 10 (10.0.26300)",
+      "machine": "AMD64",
+      "python": "3.11.9",
+      "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+      "logical_cpus": 12,
+      "database": "sqlite:results\\bench\\published\\20261130-125316\\failover-r3-20261130-125742\\control.db (SQLite 3.45.1)",
+      "ram_gb": 15.6,
+      "physical_cpus": 10,
+      "evalkit": "0.3.0"
+    },
+    "output_dir": "results\\bench\\published\\20261130-125316\\failover-r3-20261130-125742",
+    "all_runs_throughput_per_s": [
+      359.3,
+      392.1,
+      395.4
+    ],
+    "all_runs_p95_s": [
+      0.078,
+      0.076,
+      0.076
+    ]
+  },
+  "peak-postgres": {
+    "configuration": {
+      "jobs": 4,
+      "cases_per_job": 2000,
+      "workers": 2,
+      "slots_per_worker": 2,
+      "concurrency_per_job": 16,
+      "agent_latency_ms": 50,
+      "agent_error_rate": 0.01,
+      "agent_servers": 4,
+      "retries": 2,
+      "arrival": "burst",
+      "arrival_gap_s": null,
+      "lease_seconds": 10.0,
+      "kill_worker": false,
+      "price_usd_per_1m": {
+        "input": 3.0,
+        "output": 15.0
+      }
+    },
+    "results": {
+      "wall_seconds": 13.42,
+      "evaluations": 8000,
+      "throughput_per_s": 596.3,
+      "theoretical_max_per_s": 1280.0,
+      "efficiency": 0.466,
+      "jobs_finished": 4,
+      "jobs_failed": 0,
+      "case_failure_rate_after_retries": 0.0,
+      "agent_latency_s": {
+        "p50": 0.055,
+        "p95": 0.079,
+        "p99": 0.1,
+        "mean": 0.0649
+      },
+      "queue_wait_s": {
+        "p50": 0.347,
+        "max": 0.359
+      },
+      "job_duration_s": {
+        "p50": 12.29,
+        "max": 12.8
+      },
+      "worker_cpu_percent_of_one_core": {
+        "mean": 271.1,
+        "peak": 377.1
+      },
+      "worker_cpu_percent_of_machine": {
+        "mean": 22.6,
+        "peak": 31.4
+      },
+      "machine_cpu_percent": {
+        "mean": 39.9,
+        "peak": 57.9
+      },
+      "worker_rss_mb_total": {
+        "mean": 135.1,
+        "peak": 149.6
+      },
+      "tokens": {
+        "input": 2807324,
+        "output": 640709,
+        "per_evaluation": 431.0
+      },
+      "cost_usd": {
+        "total": 18.0326,
+        "per_evaluation": 0.0022541,
+        "per_1000_evaluations": 2.2541
+      },
+      "duplicate_successful_records": 0,
+      "job_attempts_total": 4,
+      "failover": null,
+      "control_plane_ops": {
+        "jobs": 200,
+        "seconds": 1.366,
+        "jobs_per_s": 146.4,
+        "note": "claim + heartbeat + complete, one client, same database"
+      },
+      "database_size_mb": null
+    },
+    "environment": {
+      "os": "Windows 10 (10.0.26300)",
+      "machine": "AMD64",
+      "python": "3.11.9",
+      "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+      "logical_cpus": 12,
+      "database": "postgresql://127.0.0.1:52447/postgres (PostgreSQL 16.2 on x86_64-pc-mingw64)",
+      "ram_gb": 15.6,
+      "physical_cpus": 10,
+      "evalkit": "0.3.0"
+    },
+    "output_dir": "results\\bench\\published\\20261130-125316\\peak-postgres-r2-20261130-125822",
+    "all_runs_throughput_per_s": [
+      589.4,
+      596.3,
+      596.7
+    ],
+    "all_runs_p95_s": [
+      0.078,
+      0.079,
+      0.078
+    ]
+  }
+}

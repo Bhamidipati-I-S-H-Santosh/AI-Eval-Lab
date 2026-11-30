@@ -1,11 +1,18 @@
 """Local filesystem storage. Records are appended to <run>/results.jsonl
-(the format evalkit has always used) and fsync'd, so a crash or power loss
-keeps every finished case."""
+(the format evalkit has always used) and flushed to the operating system at
+once, so a crashed or killed process keeps every finished case.
+
+fsync (protection against power loss / OS crash) is grouped: at most one per
+`fsync_interval` seconds (default 0.2) plus one when the run's cases finish, so
+a power cut loses at most that interval of results, which then simply run
+again on resume. fsync: always restores one fsync per record (slower: about
+2 ms each on Windows, taken under the file lock); fsync: false never syncs."""
 from __future__ import annotations
 
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 from ..errors import ConfigError
@@ -13,11 +20,13 @@ from . import StorageBackend
 
 
 class LocalStorage(StorageBackend):
-    def __init__(self, root: str = "results/evalkit", fsync: bool = True, **_):
+    def __init__(self, root: str = "results/evalkit", fsync: bool | str = True, fsync_interval: float = 0.2, **_):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.fsync = fsync
+        self.fsync_interval = 0.0 if fsync == "always" else float(fsync_interval)
         self._lock = threading.Lock()
+        self._last_sync: dict[str, float] = {}
 
     def _path(self, key: str) -> Path:
         p = (self.root / key).resolve()
@@ -79,7 +88,21 @@ class LocalStorage(StorageBackend):
                 f.write(line)
                 f.flush()
                 if self.fsync:
-                    os.fsync(f.fileno())
+                    now = time.monotonic()
+                    if now - self._last_sync.get(run_id, 0.0) >= self.fsync_interval:
+                        os.fsync(f.fileno())
+                        self._last_sync[run_id] = now
+
+    def sync(self, run_id: str) -> None:
+        """fsync the run's results now (called when its cases finish)."""
+        path = self._path(run_id) / "results.jsonl"
+        if self.fsync and path.is_file():
+            with self._lock:
+                fd = os.open(path, os.O_RDWR | getattr(os, "O_BINARY", 0))
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
 
     def read_records(self, run_id):
         path = self._path(run_id) / "results.jsonl"

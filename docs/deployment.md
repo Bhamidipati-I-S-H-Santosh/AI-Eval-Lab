@@ -83,7 +83,7 @@ Register a redirect URI of `<public_url>/auth/callback` with the IdP.
 ## 4. Docker / docker-compose
 
 ```bash
-docker build -t evalkit:0.2.0 --build-arg EXTRAS="server,openai,aws" .
+docker build -t evalkit:0.3.0 --build-arg EXTRAS="server,openai,aws" .
 docker compose -f deploy/docker-compose.yml up -d     # evalkit + OpenTelemetry Collector
 ```
 

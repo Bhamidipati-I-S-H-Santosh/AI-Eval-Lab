@@ -20,7 +20,7 @@ OpenSearch, Azure AI Search and Vertex AI Search use plain REST and need none).
 Until the package is published to an index, install from the repository:
 
 ```bash
-pip install "evalkit[openai] @ git+https://github.com/<owner>/AI-Eval-Lab.git@v0.2.0"
+pip install "evalkit[openai] @ git+https://github.com/<owner>/AI-Eval-Lab.git@v0.3.0"
 # or from a checkout:
 pip install -e ".[dev]"
 ```
@@ -49,9 +49,9 @@ evalkit run examples/qdrant_retrieval.yaml    # no API key needed
 ## Docker
 
 ```bash
-docker build -t evalkit:0.2.0 --build-arg EXTRAS="server,openai,azure" .
-docker run --rm -v $PWD:/work -w /work evalkit:0.2.0 run evals/my-agent.yaml     # CLI
-docker run -p 8080:8080 -v $PWD/deploy/examples:/etc/evalkit:ro -v evalkit-data:/data evalkit:0.2.0   # server
+docker build -t evalkit:0.3.0 --build-arg EXTRAS="server,openai,azure" .
+docker run --rm -v $PWD:/work -w /work evalkit:0.3.0 run evals/my-agent.yaml     # CLI
+docker run -p 8080:8080 -v $PWD/deploy/examples:/etc/evalkit:ro -v evalkit-data:/data evalkit:0.3.0   # server
 ```
 
 The image runs as UID 10001, keeps all state under `/data`, works with a

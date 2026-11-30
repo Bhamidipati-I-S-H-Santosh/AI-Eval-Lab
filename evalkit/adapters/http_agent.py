@@ -36,7 +36,7 @@ class HttpAgentAdapter(AgentAdapter):
                  retrieved_field: str | None = None, retrieved_map: dict | None = None,
                  usage_fields: dict | None = None, status_field: str | None = None,
                  timeout: float = 60, retries: int = 2, auth: dict | None = None, verify: bool | str = True,
-                 session=None, **_):
+                 session=None, pool_size: int = 64, **_):
         self.status_field = status_field
         self.url = expand_env(url)
         self.method = method.upper()
@@ -49,7 +49,23 @@ class HttpAgentAdapter(AgentAdapter):
                                                                       "score": "score", **(retrieved_map or {})}
         self.usage_fields = usage_fields or {}
         self.timeout, self.retries = timeout, retries
-        self.session = session or requests.Session()
+        if session is None:
+            # one keep-alive connection per concurrent call (requests keeps only 10 by default,
+            # so with run.concurrency above 10 every extra call opened a new TCP connection)
+            session = requests.Session()
+            adapter = requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=int(pool_size))
+            session.mount("http://", adapter)
+            session.mount("https://", adapter)
+            # Resolve proxy / CA-bundle settings from the environment once, here. With
+            # trust_env on, requests re-reads every environment variable (and, on
+            # Windows, the registry) on every call: about a third of the client CPU
+            # per evaluation in the load test. HTTP(S)_PROXY and NO_PROXY still apply.
+            import os
+            session.proxies.update(requests.utils.get_environ_proxies(self.url))
+            if verify is True:
+                verify = os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("CURL_CA_BUNDLE") or True
+            session.trust_env = False
+        self.session = session
         self.session.verify = verify
         if auth:
             from ..auth import build_auth

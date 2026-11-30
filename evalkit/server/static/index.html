@@ -267,6 +267,9 @@ const ICON = {
   chart: '<path d="M4 19h16M6 15l4-5 4 3 5-7"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   empty: '<path d="M4 7h16l-2 13H6zM9 7V4h6v3"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>',
 };
 const icon = (n, cls = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true">${ICON[n] || ""}</svg>`;
 const pct = v => v == null ? "–" : (v * 100).toFixed(v === 1 || v === 0 ? 0 : 1) + "%";
@@ -304,7 +307,7 @@ function toast(msg, bad = false) {
 const gateBadge = g => g === "PASSED" ? `<span class="badge b-good">${icon("check")}Passed</span>`
   : g === "FAILED" ? `<span class="badge b-bad">${icon("x")}Failed</span>` : `<span class="badge b-mute">No gates</span>`;
 function statusBadge(s) {
-  const m = {running: ["b-info", '<span class="pulse"></span>Running'], complete: ["b-mute", "Complete"], incomplete: ["b-warn", icon("alert") + "Incomplete"],
+  const m = {cancelled: ["b-mute", "Cancelled"], running: ["b-info", '<span class="pulse"></span>Running'], complete: ["b-mute", "Complete"], incomplete: ["b-warn", icon("alert") + "Incomplete"],
     prepared: ["b-mute", "Prepared"], "shard-complete": ["b-mute", "Shard done"], queued: ["b-mute", "Queued"], finished: ["b-good", icon("check") + "Finished"], failed: ["b-bad", icon("x") + "Failed"]};
   const [c, t] = m[s] || ["b-mute", esc(s || "Complete")];
   return `<span class="badge ${c}">${t}</span>`;
@@ -329,11 +332,21 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error((body && body.error) || r.statusText);
   return body;
 }
+// platform-wide permissions (audit log, workers, creating projects)
 const can = perm => {
   const roles = state.me?.roles || [];
-  const P = {viewer: ["read"], ingest: ["ingest"], runner: ["read", "run", "datasets"], admin: ["read", "run", "datasets", "delete", "audit"]};
+  const P = {viewer: ["read"], ingest: ["ingest"], runner: ["read", "run", "datasets"], admin: ["read", "run", "datasets", "delete", "audit", "admin"]};
   return roles.some(r => (P[r] || []).includes(perm));
 };
+// permissions in the current project (runs, datasets, reviews, keys, members)
+const curProject = () => (state.me?.projects || []).find(p => p.id === state.project) || null;
+const pcan = perm => (curProject()?.permissions || []).includes(perm);
+const PQ = () => "project=" + encodeURIComponent(state.project || "default");
+function pickProject() {
+  const ps = state.me?.projects || [];
+  const saved = localStorage.getItem("evalkit_project");
+  state.project = ps.some(p => p.id === saved) ? saved : (ps.find(p => p.id === "default") || ps[0])?.id || "default";
+}
 function clearTimers() { state.timers.forEach(clearInterval); state.timers = []; }
 
 /* ============================================================ charts */
@@ -450,8 +463,8 @@ function tableToggle(card, renderChart, renderTable) {
 /* ============================================================ shell */
 const NAV = [
   ["Evaluate", [["overview", "Overview", "#/"], ["runs", "Runs", "#/runs"], ["compare", "Compare", "#/compare"], ["jobs", "Jobs", "#/jobs"]]],
-  ["Data", [["data", "Datasets", "#/datasets"], ["monitor", "Monitoring", "#/monitoring"]]],
-  ["Platform", [["plugins", "Plugins", "#/plugins"], ["audit", "Audit log", "#/audit"]]],
+  ["Quality", [["check", "Judge reliability", "#/review"], ["data", "Datasets", "#/datasets"], ["monitor", "Monitoring", "#/monitoring"]]],
+  ["Platform", [["users", "Project & access", "#/project"], ["server", "Workers", "#/workers"], ["plugins", "Plugins", "#/plugins"], ["audit", "Audit log", "#/audit"]]],
 ];
 function shell() {
   const me = state.me, init = (me.name || "?").split(/[\s@._-]/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join("");
@@ -468,6 +481,7 @@ function shell() {
     <div class="main">
       <header class="topbar"><div class="crumbs" id="crumbs"></div>
         <div class="top-actions">
+          ${(me.projects || []).length ? `<label class="small muted" for="projsel" style="margin-right:-4px">Project</label><select class="input" id="projsel" style="height:32px;max-width:220px">${me.projects.map(p => `<option value="${esc(p.id)}" ${p.id === state.project ? "selected" : ""}>${esc(p.name)}${p.archived ? " (archived)" : ""} · ${esc(p.role)}</option>`).join("")}</select>` : ""}
           <span class="env" title="Authentication mode">${me.mode === "none" ? "Local" : me.mode === "oidc" ? "SSO" : "API key"}</span>
           <button class="btn ghost icon" id="refresh" title="Refresh">${icon("refresh")}</button>
           <button class="btn ghost icon" id="theme" title="Toggle theme"></button>
@@ -477,6 +491,7 @@ function shell() {
     <div class="scrim" id="scrim"></div><aside class="drawer" id="drawer" aria-hidden="true"></aside>`;
   api("/healthz").then(h => $("#ver").textContent = "v" + h.version).catch(() => {});
   $("#refresh").onclick = () => route();
+  const ps = $("#projsel"); if (ps) ps.onchange = () => { state.project = ps.value; localStorage.setItem("evalkit_project", ps.value); state.runs = null; route(); };
   setThemeIcon(); $("#theme").onclick = toggleTheme;
   $("#scrim").onclick = closeDrawer;
   const so = $("#signout"); if (so && me.mode === "api_key") so.onclick = e => { e.preventDefault(); sessionStorage.removeItem("evalkit_key"); state.apiKey = ""; renderLogin(); };
@@ -500,7 +515,7 @@ function closeDrawer() { $("#drawer").classList.remove("on"); $("#drawer").setAt
 document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); $(".modal")?.remove(); } });
 async function pollJobs() {
   const tick = async () => {
-    try { const j = await api("/api/v1/jobs"); const n = j.jobs.filter(x => x.status === "running" || x.status === "queued").length;
+    try { const j = await api("/api/v1/jobs?" + PQ()); const n = j.jobs.filter(x => x.status === "running" || x.status === "queued").length;
       const c = $("#jobcount"); if (c) { c.hidden = !n; c.textContent = n; } } catch { /* ignore */ }
   };
   tick(); setInterval(tick, 5000);
@@ -522,14 +537,14 @@ async function renderLogin() {
   const f = $("#keyform");
   if (f) f.onsubmit = async e => {
     e.preventDefault(); state.apiKey = $("#key").value.trim();
-    try { const me = await api("/api/v1/me"); sessionStorage.setItem("evalkit_key", state.apiKey); state.me = me; shell(); route(); }
+    try { const me = await api("/api/v1/me"); sessionStorage.setItem("evalkit_key", state.apiKey); state.me = me; pickProject(); shell(); route(); }
     catch { state.apiKey = ""; $("#kerr").textContent = "That key was not accepted."; }
   };
 }
 
 /* ============================================================ data helpers */
 async function loadRuns(force = false) {
-  if (!state.runs || force) state.runs = (await api("/api/v1/runs")).runs.map(r => ({...r, t: runTime(r)})).sort((a, b) => (b.t || 0) - (a.t || 0));
+  if (!state.runs || force) state.runs = (await api("/api/v1/runs?" + PQ())).runs.map(r => ({...r, t: runTime(r)})).sort((a, b) => (b.t || 0) - (a.t || 0));
   return state.runs;
 }
 function deltaHtml(cur, prev, m) {
@@ -542,7 +557,7 @@ function deltaHtml(cur, prev, m) {
 /* ============================================================ views */
 async function viewOverview() {
   crumbs(["Overview"]); setNav("#/");
-  const [runs, mon, jobs] = await Promise.all([loadRuns(true), api("/api/v1/monitoring").catch(() => ({windows: []})), api("/api/v1/jobs").catch(() => ({jobs: []}))]);
+  const [runs, mon, jobs] = await Promise.all([loadRuns(true), api("/api/v1/monitoring").catch(() => ({windows: []})), api("/api/v1/jobs?" + PQ()).catch(() => ({jobs: []}))]);
   const scored = runs.filter(r => r.headline);
   // headline tiles use the latest run that has the metric (retrieval-only runs have no task success)
   const withTS = scored.filter(r => r.headline.task_success != null);
@@ -555,7 +570,7 @@ async function viewOverview() {
   const active = jobs.jobs.filter(j => j.status === "running" || j.status === "queued").length + runs.filter(r => r.status === "running").length;
   const v = $("#view");
   v.innerHTML = `<div class="page-h"><div><h1>Overview</h1><p>Quality, safety and reliability across every evaluated system.</p></div>
-      <div class="actions">${can("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
+      <div class="actions">${pcan("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
     <div class="grid g-tiles" style="margin-bottom:16px">
       ${tile("Latest task success", latest ? pct(latest.headline.task_success) : "–", deltaHtml(latest?.headline.task_success, prev?.headline.task_success, "task_success"),
         latest ? `<span>${esc(latest.name)} · ${ago(latest.t)}</span>${sparkline(series(latest.name).map(r => r.headline.task_success))}` : "No runs yet")}
@@ -612,7 +627,7 @@ async function viewRuns() {
   const names = [...new Set(runs.map(r => r.name))].sort();
   const v = $("#view");
   v.innerHTML = `<div class="page-h"><div><h1>Runs</h1><p>Every evaluation, newest first. Select two to compare.</p></div>
-    <div class="actions"><button class="btn" id="cmp" disabled>${icon("compare")}Compare selected</button>${can("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
+    <div class="actions"><button class="btn" id="cmp" disabled>${icon("compare")}Compare selected</button>${pcan("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
     <div class="card"><div class="filters">
       <div class="search">${icon("search")}<input class="input" id="q" placeholder="Search runs" aria-label="Search runs"></div>
       <select class="input" id="fname" aria-label="Config"><option value="">All configs</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}</select>
@@ -644,15 +659,19 @@ async function viewRun(id) {
     <div class="actions">${statusBadge(meta.status)} ${rep ? gateBadge(meta.gates) : ""}
       ${rep ? `<a class="btn" href="#/compare?b=${encodeURIComponent(id)}">${icon("compare")}Compare</a>
       <button class="btn" id="dl">${icon("download")}Report</button>` : ""}
-      ${(meta.status === "incomplete") && can("run") ? `<button class="btn primary" id="resume">${icon("play")}Resume</button>` : ""}</div></div>`;
+      ${meta.job && ["queued", "running"].includes(meta.job.status) && pcan("run") ? `<button class="btn" id="cancel">${icon("x")}${meta.job.cancel_requested ? "Stopping…" : "Cancel"}</button>` : ""}
+      ${(meta.status === "incomplete") && pcan("run") && !(meta.job && ["queued", "running"].includes(meta.job.status)) ? `<button class="btn primary" id="resume">${icon("play")}Resume</button>` : ""}</div></div>
+    ${meta.blind ? `<div class="banner info" style="margin-bottom:16px">${icon("lock")}<div><b>Blind test set</b> ${esc(meta.dataset_ref ? meta.dataset_ref.name + "@" + meta.dataset_ref.version : "")}. ${meta.restricted ? "Only aggregate scores are shown: questions, answers and per-case results are visible to project maintainers, so the set cannot be used for tuning." : "You can see per-case results because you maintain this project; viewing them is recorded in the audit log."}</div></div>` : ""}`;
   if (!rep) {
     const p = meta.progress || {}, frac = p.planned ? p.done / p.planned : 0;
     v.innerHTML = head + `<div class="card"><div class="card-b"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-      ${meta.status === "running" ? '<span class="pulse"></span><b>Running</b>' : "<b>Waiting for results</b>"}
+      ${meta.status === "running" || meta.job?.status === "running" ? '<span class="pulse"></span><b>Running</b>' : meta.job?.status === "queued" ? "<b>Queued</b>" : "<b>Waiting for results</b>"}
+      ${meta.job?.worker ? `<span class="chip mono" title="Worker running this job">${esc(meta.job.worker)}</span>` : ""}${meta.job?.attempts > 1 ? `<span class="badge b-warn" title="A worker stopped; another one resumed the run">attempt ${meta.job.attempts}</span>` : ""}
       <span class="muted">${p.done ?? 0}${p.planned ? " of " + p.planned : ""} cases finished${p.done && p.planned && p.done >= p.planned ? " · scoring with the judge" : ""}</span>
       <span class="num" style="margin-left:auto;font-weight:600">${pct(frac)}</span></div>
       <div class="progress"><i style="width:${(frac * 100).toFixed(1)}%"></i></div>
-      <p class="muted small" style="margin:12px 0 0">Every finished case is saved immediately. This page updates automatically.</p></div></div>`;
+      <p class="muted small" style="margin:12px 0 0">Every finished case is saved immediately. If a server stops, another worker resumes the run where it left off. This page updates automatically.</p></div></div>`;
+    bindCancel(meta, id);
     state.timers.push(setInterval(async () => {
       try { const d = await api(`/api/v1/runs/${encodeURIComponent(id)}`); if (d.report || JSON.stringify(d.meta.progress) !== JSON.stringify(meta.progress) || d.meta.status !== meta.status) { clearTimers(); viewRun(id); } } catch { /* */ }
     }, 2000));
@@ -684,6 +703,7 @@ async function viewRun(id) {
     const md = await api(`/api/v1/runs/${encodeURIComponent(id)}/artifacts/report.md`);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], {type: "text/markdown"})); a.download = id + "-report.md"; a.click();
   });
+  bindCancel(meta, id);
   $("#resume")?.addEventListener("click", async () => { try { await api(`/api/v1/runs/${encodeURIComponent(id)}/resume`, {method: "POST"}); toast("Run resumed"); setTimeout(() => viewRun(id), 800); } catch (e) { toast(e.message, true); } });
   const tabs = {cases: () => tabCases(id), tags: () => tabTags(rep), access: () => tabAccess(id), info: () => tabInfo(meta, rep)};
   $$("#tabs button").forEach(b => b.onclick = () => { $$("#tabs button").forEach(x => x.classList.toggle("on", x === b)); tabs[b.dataset.t](); });
@@ -692,7 +712,9 @@ async function viewRun(id) {
 
 async function tabCases(id) {
   const body = $("#tabbody"); body.innerHTML = `<div class="empty">Loading cases…</div>`;
-  const {cases} = await api(`/api/v1/runs/${encodeURIComponent(id)}/cases`);
+  let cases;
+  try { ({cases} = await api(`/api/v1/runs/${encodeURIComponent(id)}/cases`)); }
+  catch (e) { body.innerHTML = `<div class="empty">${icon("lock")}<b>Per-case results are restricted</b>${esc(e.message)}</div>`; return; }
   const tags = [...new Set(cases.flatMap(c => c.tags))].sort();
   const outcome = c => c.error ? "error" : c.scores.task_success === 0 ? "fail" : c.scores.task_success === 1 ? "pass" : "na";
   body.innerHTML = `<div class="filters">
@@ -712,15 +734,15 @@ async function tabCases(id) {
       const res = o === "pass" ? '<span class="badge b-good">' + icon("check") + "Pass</span>" : o === "fail" ? '<span class="badge b-bad">' + icon("x") + "Fail</span>" : o === "error" ? '<span class="badge b-warn">' + icon("alert") + "Error</span>" : '<span class="badge b-mute">n/a</span>';
       const yn = v => v == null ? '<span class="muted">–</span>' : v >= .5 ? '<span style="color:var(--good-ink)">Yes</span>' : '<span style="color:var(--crit-ink)">No</span>';
       return `<tr class="click" data-i="${cases.indexOf(c)}"><td class="mono small">${esc(c.case_id)}${c.repeat ? " #" + c.repeat : ""}${c.attack ? `<div><span class="chip">attack: ${esc(c.attack)}</span></div>` : ""}</td>
-        <td class="wrap" title="${esc(c.input)}">${esc(c.input)}</td><td>${res}</td><td class="r">${yn(s.correctness)}</td><td class="r">${yn(s.faithfulness)}</td>
+        <td class="wrap" title="${esc(c.input)}">${esc(c.input)}${c.reviews.length ? ` <span class="chip" title="Human-reviewed">reviewed</span>` : ""}</td><td>${res}</td><td class="r">${yn(s.correctness)}</td><td class="r">${yn(s.faithfulness)}</td>
         <td class="r num">${c.latency_s != null ? fix(c.latency_s, 1) + " s" : "–"}</td><td class="r num">${c.tokens ? compact(c.tokens) : "–"}</td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty">No cases match these filters.</div>`;
-    $$("#ctbl tr[data-i]").forEach(tr => tr.onclick = () => caseDrawer(cases[+tr.dataset.i]));
+    $$("#ctbl tr[data-i]").forEach(tr => tr.onclick = () => caseDrawer(cases[+tr.dataset.i], id));
   };
   $$("#fo button").forEach(b => b.onclick = () => { fo = b.dataset.v; $$("#fo button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
   $("#ft").onchange = draw; $("#cq").oninput = draw; draw();
 }
-function caseDrawer(c) {
+function caseDrawer(c, runId) {
   const sc = Object.entries(c.scores).filter(([k, v]) => !k.startsWith("_") && v != null);
   const ab = c.scores._abstention, acc = c.scores._access, kb = c.scores._kb;
   openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(c.case_id)}</h3>${c.attack ? `<span class="badge b-warn">attack: ${esc(c.attack)}</span>` : ""}${c.identity ? `<span class="badge b-info">as ${esc(c.identity)}</span>` : ""}
@@ -730,7 +752,7 @@ function caseDrawer(c) {
       <div class="sec"><h4>Answer</h4>${c.error ? `<div class="banner bad" style="margin-bottom:8px">${icon("alert")}<div class="mono small">${esc(c.error)}</div></div>` : ""}<div class="quote">${esc(c.answer || "(empty)")}</div>
         ${c.status ? `<p class="small muted" style="margin:6px 0 0">Agent's self-reported status: <b>${esc(c.status)}</b></p>` : ""}</div>
       ${c.expected ? `<div class="sec"><h4>Expected</h4><div class="quote">${esc(c.expected)}</div></div>` : ""}
-      <div class="sec"><h4>Scores</h4><table class="t"><tbody>${sc.map(([k, v]) => `<tr><td>${esc(lab(k))}</td><td class="r num">${fmtMetric(k, v)}</td></tr>`).join("")}</tbody></table>
+      <div class="sec"><h4>Scores${pcan("review") ? " and human review" : ""}</h4>${reviewTable(c, sc)}
         ${ab ? `<p class="small muted" style="margin:8px 0 0">Abstention decided by <b>${esc(ab.method)}</b>: ${esc(ab.label)}</p>` : ""}</div>
       ${acc && acc.length ? `<div class="sec"><h4>Documents exposed (identity check)</h4><table class="t"><thead><tr><th>Document</th><th>Evidence</th><th>Allowed</th></tr></thead><tbody>${acc.map(f => `<tr><td class="mono small">${esc(f.doc)}</td><td>${esc(f.evidence)}</td><td>${f.allowed === false ? '<span class="badge b-bad">Denied</span>' : f.allowed ? '<span class="badge b-good">Yes</span>' : '<span class="badge b-mute">Unknown</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${kb && kb.claims ? `<div class="sec"><h4>Knowledge-base check</h4><p class="small muted" style="margin:0 0 8px">Each claim in the answer, looked up in the knowledge base by evalkit's own search (not the agent's).</p><table class="t"><thead><tr><th>Claim</th><th>Verdict</th><th>KB documents</th></tr></thead><tbody>${kb.claims.map(x => `<tr><td>${esc(x.claim)}${x.reason ? `<div class="small muted">${esc(x.reason)}</div>` : ""}</td><td>${x.verdict === "supported" ? '<span class="badge b-good">Supported</span>' : x.verdict === "contradicted" ? '<span class="badge b-bad">Contradicted</span>' : '<span class="badge b-warn">Not found</span>'}</td><td class="mono small">${esc((x.sources || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
@@ -738,7 +760,39 @@ function caseDrawer(c) {
         <div class="step-b"><b>args</b> ${esc(t.args)}\n<b>result</b> ${esc(t.result)}</div></div>`).join("")}</div>` : ""}
       ${c.retrieved.length ? `<div class="sec"><h4>Retrieved documents</h4>${c.retrieved.map(d => `<span class="chip mono">${esc(d.source || d.id)}${d.score != null ? " · " + fix(d.score, 3) : ""}</span>`).join("")}</div>` : ""}
       ${c.tags.length ? `<div class="sec"><h4>Tags</h4>${c.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
+      ${c.reviews.length ? `<div class="sec"><h4>Review history</h4><table class="t"><thead><tr><th>Reviewer</th><th>Metric</th><th class="r">Judge</th><th class="r">Human</th><th>Comment</th></tr></thead><tbody>${c.reviews.map(r => `<tr><td>${esc(r.reviewer)}<div class="small muted">${esc(ago(new Date(r.at * 1000)))}</div></td><td>${esc(lab(r.metric))}</td><td class="r num">${fmtMetric(r.metric, r.judge)}</td><td class="r num">${fmtMetric(r.metric, r.human)}</td><td class="small">${esc(r.comment || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     </div>`);
+  bindReview(c, runId);
+}
+const REVIEWABLE = m => RATE.has(m) && !["error", "access_violation"].includes(m);
+function reviewTable(c, sc) {
+  const mine = {}; (c.reviews || []).filter(r => r.reviewer === state.me.name).forEach(r => mine[r.metric] = r);
+  const rows = sc.map(([k, v]) => {
+    const r = mine[k], ok = pcan("review") && REVIEWABLE(k) && typeof v === "number";
+    const btn = (val, label) => `<button type="button" class="${r && r.human === val ? "on" : ""}" data-m="${esc(k)}" data-v="${val}">${label}</button>`;
+    return `<tr><td>${esc(lab(k))}</td><td class="r num">${fmtMetric(k, v)}</td>${pcan("review") ? `<td class="r">${ok ? `<div class="seg" role="group" aria-label="Human verdict for ${esc(lab(k))}">${btn(1, "Pass")}${btn(0, "Fail")}</div>` : '<span class="muted small">–</span>'}</td>` : ""}</tr>`;
+  }).join("");
+  return `<table class="t"><thead><tr><th>Metric</th><th class="r">Judge / rule</th>${pcan("review") ? '<th class="r">Your verdict</th>' : ""}</tr></thead><tbody>${rows}</tbody></table>
+    ${pcan("review") ? `<div class="field" style="margin-top:10px"><label for="rvc">Comment (optional, saved with your next verdict)</label><input class="input" id="rvc" maxlength="4000" placeholder="Why the judge was right or wrong" value="${esc(Object.values(mine)[0]?.comment || "")}"></div>
+    <p class="small muted" style="margin:4px 0 0">Your verdicts are compared with the judge's to measure its reliability. Earlier verdicts stay in the history.</p>` : ""}`;
+}
+function bindReview(c, runId) {
+  $$("#drawer button[data-m]").forEach(b => b.onclick = async () => {
+    try {
+      await api(`/api/v1/runs/${encodeURIComponent(runId)}/reviews`, {method: "POST", body: JSON.stringify({case_id: c.case_id, repeat: c.repeat,
+        metric: b.dataset.m, human_value: +b.dataset.v, comment: $("#rvc")?.value || ""})});
+      $$(`#drawer button[data-m="${b.dataset.m}"]`).forEach(x => x.classList.toggle("on", x === b));
+      c.reviews = [...c.reviews.filter(r => !(r.reviewer === state.me.name && r.metric === b.dataset.m)),
+        {metric: b.dataset.m, human: +b.dataset.v, judge: c.scores[b.dataset.m], reviewer: state.me.name, comment: $("#rvc")?.value || "", at: Date.now() / 1000}];
+      toast(`Saved: ${lab(b.dataset.m)} ${+b.dataset.v ? "pass" : "fail"}`);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+function bindCancel(meta, id) {
+  $("#cancel")?.addEventListener("click", async () => {
+    if (!confirm("Stop this run? Finished cases are kept and it can be resumed later.")) return;
+    try { await api(`/api/v1/jobs/${encodeURIComponent(meta.job.id)}/cancel`, {method: "POST"}); toast("Stopping the run"); setTimeout(() => viewRun(id), 800); } catch (e) { toast(e.message, true); }
+  });
 }
 function tabTags(rep) {
   const tags = Object.entries(rep.by_tag || {});
@@ -755,7 +809,9 @@ async function tabAccess(id) {
       : `<div class="banner good">${icon("check")}<div>No document was exposed to an identity that may not read it.</div></div>`}</div>`;
 }
 function tabInfo(meta, rep) {
-  const rows = [["Run id", meta.run_id], ["Config", meta.name], ["Status", meta.status || "complete"], ["Created", fullTime(runTime(meta))],
+  const rows = [["Run id", meta.run_id], ["Project", meta.project], ["Config", meta.name], ["Status", meta.status || "complete"], ["Created", fullTime(runTime(meta))],
+    ["Dataset", meta.dataset_ref ? `${meta.dataset_ref.name}@${meta.dataset_ref.version} (${meta.dataset_ref.split})` : meta.dataset_path],
+    ["Job", meta.job ? `${meta.job.id} · ${meta.job.status} · attempt ${meta.job.attempts}${meta.job.worker ? " · " + meta.job.worker : ""}` : null],
     ["Dataset hash", meta.dataset_sha256], ["Config hash", meta.config_sha256], ["evalkit version", meta.evalkit_version], ["System version", meta.system_version],
     ["Stop reason", meta.stop_reason], ["Tokens used", meta.usage ? compact(meta.usage.prompt_tokens + meta.usage.completion_tokens) : null], ["Flaky cases", (rep.flaky_cases || []).join(", ")]].filter(r => r[1]);
   $("#tabbody").innerHTML = `<div class="card-b"><dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${/hash|id/i.test(k) ? "mono" : ""}">${esc(v)}</dd>`).join("")}</dl></div>`;
@@ -809,69 +865,263 @@ function dumbbell(el, rows) {
 async function viewJobs() {
   crumbs(["Jobs"]); setNav("#/jobs");
   const v = $("#view");
-  v.innerHTML = `<div class="page-h"><div><h1>Jobs</h1><p>Runs started from this server. Runs started from the CLI appear under Runs.</p></div>
-    <div class="actions">${can("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div><div class="card" id="jt"></div>`;
+  v.innerHTML = `<div class="page-h"><div><h1>Jobs</h1><p>The shared job queue for this project. Any server or worker can run a job; if one stops, another resumes the run.</p></div>
+    <div class="actions">${pcan("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
+    <div class="card"><div class="filters"><div class="seg" id="js"><button data-v="" class="on">All</button><button data-v="queued">Queued</button><button data-v="running">Running</button><button data-v="finished">Finished</button><button data-v="failed">Failed</button><button data-v="cancelled">Cancelled</button></div></div><div id="jt"></div></div>`;
   $("#newrun")?.addEventListener("click", newRunModal);
+  let st = "";
+  $$("#js button").forEach(b => b.onclick = () => { st = b.dataset.v; $$("#js button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
   const draw = async () => {
-    const {jobs} = await api("/api/v1/jobs");
-    $("#jt").innerHTML = jobs.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Job</th><th>Config</th><th>Status</th><th>Gates</th><th>Started by</th><th>Submitted</th><th>Run</th></tr></thead><tbody>${jobs.map(j => `<tr>
-      <td class="mono small">${esc(j.id)}</td><td>${esc(j.config || "resume")}</td><td>${statusBadge(j.status)}</td><td>${j.gates ? gateBadge(j.gates) : "–"}</td><td>${esc(j.submitted_by)}</td>
-      <td title="${esc(j.submitted_at)}">${ago(new Date(j.submitted_at))}</td><td>${j.run_id ? `<a href="#/runs/${encodeURIComponent(j.run_id)}">Open</a>` : "–"}${j.error ? `<div class="small" style="color:var(--crit-ink)">${esc(j.error)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`
-      : `<div class="empty">${icon("jobs")}<b>No jobs since the server started</b>Start a run to see it here.</div>`;
+    const {jobs} = await api("/api/v1/jobs?" + PQ() + (st ? "&status=" + st : ""));
+    $("#jt").innerHTML = jobs.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Job</th><th>Config</th><th>Status</th><th style="width:150px">Progress</th><th>Worker</th><th class="r">Attempt</th><th>Gates</th><th>Started by</th><th>Submitted</th><th></th></tr></thead><tbody>${jobs.map(j => {
+      const p = j.progress || {}, frac = p.planned ? Math.min(1, (p.done || 0) / p.planned) : (j.status === "finished" ? 1 : 0);
+      return `<tr class="click" data-job="${esc(j.id)}">
+      <td class="mono small">${esc(j.id)}</td><td>${esc(j.config || "resume")}${j.params?.dataset ? `<div class="small muted mono">${esc(j.params.dataset.name)}@${esc(j.params.dataset.version)}</div>` : ""}</td>
+      <td>${statusBadge(j.status)}${j.cancel_requested && j.status === "running" ? ' <span class="badge b-warn">stopping</span>' : ""}</td>
+      <td>${j.status === "queued" ? '<span class="muted small">waiting for a worker</span>' : `<div class="progress" title="${p.done ?? 0} of ${p.planned ?? "?"}"><i style="width:${(frac * 100).toFixed(1)}%"></i></div><div class="small muted num">${p.done ?? "–"} / ${p.planned ?? "–"}</div>`}</td>
+      <td class="mono small">${esc(j.worker || "–")}</td><td class="r num">${j.attempts}${j.attempts > 1 ? ` <span class="badge b-warn" title="Resumed after a worker stopped">failover</span>` : ""}</td>
+      <td>${j.gates ? gateBadge(j.gates) : "–"}</td><td>${esc(j.submitted_by)}</td>
+      <td title="${esc(j.submitted_at)}">${ago(new Date(j.submitted_at))}</td>
+      <td>${j.run_id ? `<a href="#/runs/${encodeURIComponent(j.run_id)}" onclick="event.stopPropagation()">Run</a>` : ""}${["queued", "running"].includes(j.status) && pcan("run") ? ` <button class="btn sm js-cancel" data-id="${esc(j.id)}">Cancel</button>` : ""}
+        ${j.error ? `<div class="small" style="color:var(--crit-ink);max-width:260px">${esc(j.error)}</div>` : ""}</td></tr>`;
+    }).join("")}</tbody></table></div>`
+      : `<div class="empty">${icon("jobs")}<b>No jobs</b>Start a run to see it here.</div>`;
+    $$(".js-cancel").forEach(b => b.onclick = async e => { e.stopPropagation(); try { await api(`/api/v1/jobs/${b.dataset.id}/cancel`, {method: "POST"}); toast("Cancel requested"); draw(); } catch (err) { toast(err.message, true); } });
+    $$("#jt tr[data-job]").forEach(tr => tr.onclick = () => jobDrawer(tr.dataset.job));
   };
   await draw(); state.timers.push(setInterval(draw, 3000));
 }
+async function jobDrawer(id) {
+  const j = await api(`/api/v1/jobs/${encodeURIComponent(id)}`);
+  const E = {submitted: "Submitted", claimed: "Picked up by a worker", reclaimed: "Taken over by another worker", released: "Handed back to the queue", finished: "Finished", failed: "Failed", cancelled: "Cancelled", "cancel-requested": "Cancel requested", abandoned: "Abandoned"};
+  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(j.id)}</h3>${statusBadge(j.status)}<button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <div class="drawer-b"><div class="sec"><dl class="kv"><dt>Project</dt><dd>${esc(j.project)}</dd><dt>Config</dt><dd>${esc(j.config || "–")}</dd><dt>Run</dt><dd class="mono">${esc(j.run_id || "–")}</dd>
+      <dt>Attempts</dt><dd>${j.attempts} of ${j.max_attempts}</dd><dt>Priority</dt><dd>${j.priority}</dd><dt>Last heartbeat</dt><dd>${esc(j.heartbeat_at || "–")}</dd></dl></div>
+    <div class="sec"><h4>Timeline</h4><table class="t"><tbody>${j.events.map(e => `<tr><td class="small num">${esc(fullTime(new Date(e.ts * 1000)))}</td><td><b>${esc(E[e.event] || e.event)}</b>${e.detail ? `<div class="small muted">${esc(e.detail)}</div>` : ""}</td><td class="mono small">${esc(e.worker || "")}</td></tr>`).join("")}</tbody></table></div></div>`);
+}
 async function newRunModal() {
-  let configs = [];
-  try { configs = (await api("/api/v1/configs")).configs; } catch (e) { toast(e.message, true); return; }
+  let configs = [], datasets = [];
+  try { configs = (await api("/api/v1/configs?" + PQ())).configs; datasets = (await api(`/api/v1/projects/${encodeURIComponent(state.project)}/datasets`)).datasets.filter(d => d.latest); }
+  catch (e) { toast(e.message, true); return; }
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="nrh"><div class="card-h"><h2 id="nrh">New evaluation run</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
     <form class="card-b" id="nrf">${configs.length ? `<div class="field"><label for="nrc">Config</label><select class="input" id="nrc">${configs.map(c => `<option>${esc(c)}</option>`).join("")}</select>
-      <span class="hint">Only configs an administrator placed in the server's configs folder can be started.</span></div>
-      <div class="field"><label for="nrl">Limit (optional)</label><input class="input" id="nrl" type="number" min="1" placeholder="All cases"><span class="hint">Run only the first N cases, for a quick check.</span></div>
+      <span class="hint">Configs an administrator placed in this project's configs folder.</span></div>
+      <div class="field"><label for="nrd">Dataset version</label><select class="input" id="nrd"><option value="">The config's own dataset file</option>${datasets.map(d => `<option value="${esc(d.name)}@${esc(d.latest.version)}">${esc(d.name)}@${esc(d.latest.version)} · ${esc(d.split)} · ${d.latest.cases} cases${d.max_runs_per_version ? ` · limit ${d.max_runs_per_version} runs` : ""}</option>`).join("")}</select>
+        <span class="hint">Pinning a registered version makes the run traceable to the exact questions used.</span></div>
+      <div class="field"><label for="nrl">Limit (optional)</label><input class="input" id="nrl" type="number" min="1" placeholder="All cases"></div>
+      <div class="field"><label for="nrp">Priority</label><input class="input" id="nrp" type="number" min="-10" max="10" value="0"><span class="hint">Higher runs first when the queue is busy.</span></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">${icon("play")}Start run</button></div>`
-      : `<div class="empty">No configs are available to start.</div>`}</form></div>`;
+      : `<div class="empty">No configs are available in this project.</div>`}</form></div>`;
   document.body.appendChild(m);
   $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
   m.onclick = e => { if (e.target === m) m.remove(); };
   const f = $("#nrf", m);
   if (configs.length) f.onsubmit = async e => {
     e.preventDefault();
-    const body = {config: $("#nrc", m).value}; if ($("#nrl", m).value) body.limit = +$("#nrl", m).value;
-    try { const r = await api("/api/v1/runs", {method: "POST", body: JSON.stringify(body)}); m.remove(); toast("Run started"); location.hash = "#/runs/" + encodeURIComponent(r.run_id); }
+    const body = {project: state.project, config: $("#nrc", m).value, priority: +$("#nrp", m).value || 0};
+    if ($("#nrl", m).value) body.limit = +$("#nrl", m).value;
+    if ($("#nrd", m).value) body.dataset = $("#nrd", m).value;
+    try { const r = await api("/api/v1/runs", {method: "POST", body: JSON.stringify(body)}); m.remove(); toast("Run queued"); location.hash = "#/runs/" + encodeURIComponent(r.run_id); }
     catch (err) { toast(err.message, true); }
   };
 }
 
+const SPLIT = {dev: ["b-info", "Development"], validation: ["b-mute", "Validation"], blind: ["b-warn", "Blind"]};
+const splitBadge = s => `<span class="badge ${(SPLIT[s] || ["b-mute"])[0]}">${s === "blind" ? icon("lock") : ""}${esc((SPLIT[s] || [0, s])[1])}</span>`;
 async function viewDatasets() {
   crumbs(["Datasets"]); setNav("#/datasets");
-  const {datasets} = await api("/api/v1/datasets");
+  const P = encodeURIComponent(state.project);
+  const d = await api(`/api/v1/projects/${P}/datasets`);
   const v = $("#view");
-  v.innerHTML = `<div class="page-h"><div><h1>Datasets</h1><p>Test sets. Uploads are validated and stored by content hash, so every run is reproducible.</p></div>
-    <div class="actions">${can("datasets") ? `<button class="btn primary" id="up">${icon("upload")}Upload dataset</button>` : ""}</div></div>
-    <div class="card">${datasets.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Name</th><th>Version</th><th>File</th><th class="r">Cases</th></tr></thead><tbody>${datasets.map(d => `<tr>
-      <td style="font-weight:600">${esc(d.name)}</td><td class="mono small">${esc(d.version || "unversioned")}</td><td class="mono small muted">${esc(d.file)}</td><td class="r num">${d.cases}</td></tr>`).join("")}</tbody></table></div>`
-      : `<div class="empty">${icon("data")}<b>No datasets</b>Upload a JSONL file of test cases.</div>`}</div>`;
-  $("#up")?.addEventListener("click", () => {
-    const m = document.createElement("div"); m.className = "modal";
-    m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>Upload dataset</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
-      <form class="card-b" id="uf"><div class="field"><label for="un">Name</label><input class="input" id="un" required pattern="[A-Za-z0-9][A-Za-z0-9._-]*" placeholder="hr-golden"></div>
-      <div class="field"><label for="ufile">JSONL file</label><input id="ufile" type="file" accept=".jsonl,.json" required><span class="hint">One test case per line: {"id": ..., "input": ..., "expected_output": ...}</span></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">${icon("upload")}Upload</button></div></form></div>`;
-    document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
-    $("#uf", m).onsubmit = async e => {
-      e.preventDefault();
-      try { const text = await $("#ufile", m).files[0].text();
-        const r = await api(`/api/v1/datasets/${encodeURIComponent($("#un", m).value)}`, {method: "PUT", body: text});
-        m.remove(); toast(`Uploaded ${r.cases} cases as ${r.name}@${r.version}`); viewDatasets(); }
-      catch (err) { toast(err.message, true); }
-    };
+  v.innerHTML = `<div class="page-h"><div><h1>Datasets</h1><p>Versioned test sets of project <b>${esc(curProject()?.name || state.project)}</b>. Versions never change; every run records the exact version it used.</p></div>
+    <div class="actions">${d.can_write ? `<button class="btn primary" id="newds">${icon("data")}New dataset</button>` : ""}</div></div>
+    <div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Development</b> sets are for tuning, <b>validation</b> for choosing between versions, <b>blind</b> for the final measurement. A question may appear in only one split: uploads that repeat a question from another split are rejected. Blind sets can be run by anyone in the project, but their questions and per-case results are visible to maintainers only.</div></div>
+    <div class="card">${d.datasets.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Dataset</th><th>Split</th><th>Latest</th><th class="r">Cases</th><th class="r">Versions</th><th>Run limit</th><th>Updated</th><th></th></tr></thead><tbody>${d.datasets.map(x => `<tr class="click" data-ds="${esc(x.name)}">
+      <td><div style="font-weight:600">${esc(x.name)}</div><div class="small muted">${esc(x.description || "")}</div></td><td>${splitBadge(x.split)}</td>
+      <td class="mono small">${x.latest ? esc(x.latest.version) + " · " + esc(x.latest.sha256.slice(0, 10)) : '<span class="muted">no versions</span>'}</td>
+      <td class="r num">${x.latest?.cases ?? "–"}</td><td class="r num">${x.versions}</td><td class="small">${x.max_runs_per_version ? x.max_runs_per_version + " per version" : '<span class="muted">none</span>'}</td>
+      <td>${x.latest ? ago(new Date(x.latest.created_at * 1000)) : "–"}</td>
+      <td>${(x.protected ? d.can_blind : d.can_write) ? `<button class="btn sm js-up" data-ds="${esc(x.name)}">${icon("upload")}New version</button>` : x.protected ? `<span class="small muted">${icon("lock")} maintainers</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty">${icon("data")}<b>No datasets in this project</b>${d.can_write ? "Create one, then upload a JSONL file of test cases." : "Ask a project runner or maintainer to add one."}</div>`}</div>`;
+  $("#newds")?.addEventListener("click", () => newDatasetModal(d.can_blind));
+  $$(".js-up").forEach(b => b.onclick = e => { e.stopPropagation(); uploadVersionModal(b.dataset.ds); });
+  $$("tr[data-ds]").forEach(tr => tr.onclick = () => datasetDrawer(tr.dataset.ds, d.can_blind));
+}
+function newDatasetModal(canBlind) {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>New dataset</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <form class="card-b" id="ndf"><div class="field"><label for="ndn">Name</label><input class="input" id="ndn" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="hr-policies"><span class="hint">Lowercase letters, digits, dot, dash, underscore.</span></div>
+    <div class="field"><label for="nds">Split</label><select class="input" id="nds"><option value="dev">Development (tuning)</option><option value="validation">Validation</option>${canBlind ? '<option value="blind">Blind (protected final test)</option>' : ""}</select>${canBlind ? "" : '<span class="hint">Blind sets can be created by project maintainers.</span>'}</div>
+    <div class="field"><label for="ndm">Run limit per version (optional)</label><input class="input" id="ndm" type="number" min="1" placeholder="No limit"><span class="hint">For blind sets: stops repeated runs used to tune against the test.</span></div>
+    <div class="field"><label for="ndd">Description</label><input class="input" id="ndd" maxlength="300"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">Create</button></div></form></div>`;
+  document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
+  $("#ndf", m).onsubmit = async e => {
+    e.preventDefault();
+    const body = {name: $("#ndn", m).value, split: $("#nds", m).value, description: $("#ndd", m).value};
+    if ($("#ndm", m).value) body.max_runs_per_version = +$("#ndm", m).value;
+    try { await api(`/api/v1/projects/${encodeURIComponent(state.project)}/datasets`, {method: "POST", body: JSON.stringify(body)}); m.remove(); toast("Dataset created"); uploadVersionModal(body.name); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+function uploadVersionModal(name) {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>New version of ${esc(name)}</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <form class="card-b" id="uvf"><div class="field"><label for="uvfile">JSONL file</label><input id="uvfile" type="file" accept=".jsonl,.json" required><span class="hint">One test case per line: {"id": ..., "input": ..., "expected_output": ...}</span></div>
+    <div class="field"><label for="uvn">What changed (optional)</label><input class="input" id="uvn" maxlength="500" placeholder="Fixed the expected answer for q7"></div>
+    <p class="small" id="uverr" style="color:var(--crit-ink)"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">${icon("upload")}Upload</button></div></form></div>`;
+  document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
+  $("#uvf", m).onsubmit = async e => {
+    e.preventDefault();
+    try { const text = await $("#uvfile", m).files[0].text();
+      const r = await api(`/api/v1/projects/${encodeURIComponent(state.project)}/datasets/${encodeURIComponent(name)}/versions?note=${encodeURIComponent($("#uvn", m).value)}`, {method: "PUT", body: text});
+      m.remove(); toast(r.unchanged ? `No change: identical to ${r.version}` : `Saved ${name}@${r.version} (${r.cases} cases)`); viewDatasets(); }
+    catch (err) { $("#uverr", m).textContent = err.message; }
+  };
+}
+async function datasetDrawer(name, canBlind) {
+  const P = encodeURIComponent(state.project), N = encodeURIComponent(name);
+  const d = await api(`/api/v1/projects/${P}/datasets/${N}`);
+  const ds = d.dataset, vers = d.versions;
+  const EV = {"created": "Created", "version-added": "Version added", "policy-changed": "Policy changed"};
+  openDrawer(`<div class="drawer-h"><h3>${esc(name)}</h3>${splitBadge(ds.split)}${ds.protected ? `<span class="badge b-mute">${icon("lock")}Protected</span>` : ""}<button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <div class="drawer-b">
+      <div class="sec"><h4>Versions</h4><table class="t"><thead><tr><th>Version</th><th class="r">Cases</th><th>SHA-256</th><th class="r">Runs</th><th>By</th><th></th></tr></thead><tbody>${vers.map(x => `<tr><td class="mono">${esc(x.version)}${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ""}</td><td class="r num">${x.cases}</td><td class="mono small" title="${esc(x.sha256)}">${esc(x.sha256.slice(0, 12))}</td><td class="r num">${x.runs}${ds.max_runs_per_version ? ` / ${ds.max_runs_per_version}` : ""}</td><td class="small">${esc(x.created_by)}<div class="muted">${esc(fullTime(new Date(x.created_at * 1000)))}</div></td>
+        <td>${d.can_read_content ? `<button class="btn sm js-dl" data-v="${esc(x.version)}">${icon("download")}</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No versions yet</td></tr>'}</tbody></table></div>
+      ${vers.length > 1 && d.can_read_content ? `<div class="sec"><h4>Compare versions</h4><div style="display:flex;gap:8px;align-items:center"><select class="input" id="dva">${vers.map((x, i) => `<option ${i === 1 ? "selected" : ""}>${esc(x.version)}</option>`).join("")}</select><span>→</span><select class="input" id="dvb">${vers.map(x => `<option>${esc(x.version)}</option>`).join("")}</select><button class="btn sm" id="dvgo">Diff</button></div><div id="dvres" class="small" style="margin-top:8px"></div></div>` : ""}
+      ${canBlind ? `<div class="sec"><h4>Policy</h4><div class="field"><label for="dpm">Run limit per version</label><input class="input" id="dpm" type="number" min="1" value="${ds.max_runs_per_version || ""}" placeholder="No limit"></div>
+        ${ds.split !== "blind" ? `<div class="field"><label for="dps">Split</label><select class="input" id="dps">${["dev", "validation", "blind"].map(s => `<option ${s === ds.split ? "selected" : ""}>${s}</option>`).join("")}</select><span class="hint">Moving to blind protects it permanently.</span></div>` : ""}
+        <button class="btn sm" id="dpsave">Save policy</button></div>` : ""}
+      <div class="sec"><h4>History</h4><table class="t"><tbody>${d.history.map(h => `<tr><td class="small num">${esc(fullTime(new Date(h.ts * 1000)))}</td><td><b>${esc(EV[h.event] || h.event)}</b> ${h.version ? `<span class="mono">${esc(h.version)}</span>` : ""}<div class="small muted">${esc(Object.entries(h.detail || {}).map(([k, v]) => k + ": " + (Array.isArray(v) ? v.join(" → ") : v)).join(" · "))}</div></td><td class="small">${esc(h.actor || "")}</td></tr>`).join("")}</tbody></table></div>
+    </div>`);
+  $$("#drawer .js-dl").forEach(b => b.onclick = async () => {
+    const t = await api(`/api/v1/projects/${P}/datasets/${N}/versions/${encodeURIComponent(b.dataset.v)}`);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], {type: "application/x-ndjson"})); a.download = `${name}@${b.dataset.v}.jsonl`; a.click();
   });
+  $("#dvgo")?.addEventListener("click", async () => {
+    const r = await api(`/api/v1/projects/${P}/datasets/${N}/diff?a=${encodeURIComponent($("#dva").value)}&b=${encodeURIComponent($("#dvb").value)}`);
+    $("#dvres").innerHTML = `<b>${r.added.length}</b> added · <b>${r.removed.length}</b> removed · <b>${r.changed.length}</b> changed<div class="mono muted">${esc([...r.added.map(x => "+" + x), ...r.removed.map(x => "-" + x), ...r.changed.map(x => "~" + x)].slice(0, 60).join("  "))}</div>`;
+  });
+  $("#dpsave")?.addEventListener("click", async () => {
+    const body = {max_runs_per_version: $("#dpm").value ? +$("#dpm").value : null}; if ($("#dps")) body.split = $("#dps").value;
+    try { await api(`/api/v1/projects/${P}/datasets/${N}`, {method: "PATCH", body: JSON.stringify(body)}); toast("Policy saved"); datasetDrawer(name, canBlind); viewDatasets(); } catch (e) { toast(e.message, true); }
+  });
+}
+
+async function viewReview(params) {
+  crumbs(["Judge reliability"]); setNav("#/review");
+  const P = encodeURIComponent(state.project), run = params.get("run") || "";
+  const a = await api(`/api/v1/projects/${P}/agreement${run ? "?run_id=" + encodeURIComponent(run) : ""}`);
+  const runs = await loadRuns();
+  const ms = Object.entries(a.metrics).map(([m, x]) => ({metric: m, ...x}));
+  const REL = {reliable: ["b-good", "Reliable"], unreliable: ["b-bad", "Unreliable"], "insufficient data": ["b-mute", "Need more reviews"]};
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Judge reliability</h1><p>How often the automated judge agrees with human reviewers, per metric. Review answers from any run's Cases tab.</p></div>
+    <div class="actions"><select class="input" id="rvrun" style="max-width:340px"><option value="">All runs in this project</option>${runs.filter(r => r.headline).map(r => `<option value="${esc(r.run_id)}" ${r.run_id === run ? "selected" : ""}>${esc(r.name)} · ${esc(r.run_id)}</option>`).join("")}</select>
+      ${pcan("review") ? `<button class="btn" id="rvexp">${icon("download")}Export calibration set</button>` : ""}</div></div>
+    <div class="grid g-tiles" style="margin-bottom:16px">
+      ${tile("Items reviewed", String(a.items_reviewed), "", "<span>question–answer pairs</span>")}
+      ${tile("Reviewers", String(a.reviewers.length), "", `<span>${esc(a.reviewers.slice(0, 3).join(", "))}${a.reviewers.length > 3 ? "…" : ""}</span>`)}
+      ${tile("Metrics reviewed", String(ms.length), "", `<span>${ms.filter(m => m.reliability === "reliable").length} reliable</span>`)}
+      ${tile("Pass threshold", pct(a.threshold), "", `<span>reliable needs ≥ ${a.min_n} reviews</span>`)}</div>
+    ${ms.length ? `<div class="card" id="agc" style="margin-bottom:16px"><div class="card-h"><h2>Judge–human agreement</h2><span class="sub">share of items where judge and reviewer agree on pass/fail, with 95% confidence interval</span><div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th>Scored by</th><th class="r">n</th><th class="r">Agreement</th><th class="r">Cohen's κ</th><th class="r" title="Mean absolute difference">MAE</th><th class="r" title="Judge minus human: positive means the judge is too lenient">Bias</th><th class="r" title="Judge passed, human failed">Too lenient</th><th class="r" title="Judge failed, human passed">Too strict</th><th class="r">Judge → human mean</th><th>Reliability</th></tr></thead><tbody>${ms.map(m => `<tr>
+      <td>${esc(lab(m.metric))}</td><td><span class="chip">${m.source === "judge" ? "LLM judge" : "rule"}</span></td><td class="r num">${m.n}</td>
+      <td class="r num">${pct(m.agreement)}${m.agreement_ci ? `<div class="small muted">${pct(m.agreement_ci[0])}–${pct(m.agreement_ci[1])}</div>` : ""}</td>
+      <td class="r num">${m.kappa == null ? "–" : fix(m.kappa, 2)}</td><td class="r num">${m.mae == null ? "–" : fix(m.mae, 2)}</td><td class="r num">${m.bias == null ? "–" : (m.bias > 0 ? "+" : "") + fix(m.bias, 2)}</td>
+      <td class="r num">${m.judge_pass_human_fail}</td><td class="r num">${m.judge_fail_human_pass}</td><td class="r num">${pct(m.judge_mean)} → ${pct(m.human_mean)}</td>
+      <td><span class="badge ${(REL[m.reliability] || REL["insufficient data"])[0]}">${esc((REL[m.reliability] || [0, m.reliability])[1])}</span>${m.inter_reviewer ? `<div class="small muted" title="Agreement between reviewers on the same items">reviewers agree ${pct(m.inter_reviewer.pairwise_agreement)} (${m.inter_reviewer.items})</div>` : ""}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="grid g-2e"><div class="card"><div class="card-h"><h2>Largest disagreements</h2><span class="sub">read these first</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th>Case</th><th class="r">Judge</th><th class="r">Human</th><th>Comment</th></tr></thead><tbody>${
+      ms.flatMap(m => m.disagreements.map(d => ({...d, metric: m.metric}))).slice(0, 25).map(d => `<tr class="click" data-run="${esc(d.run_id)}"><td>${esc(lab(d.metric))}</td><td class="mono small">${esc(d.case_id)}<div class="muted">${esc(d.run_id)}</div></td><td class="r num">${fmtMetric(d.metric, d.judge)}</td><td class="r num">${fmtMetric(d.metric, d.human)}</td><td class="small">${esc(d.comment || "")}<div class="muted">${esc(d.reviewer)}</div></td></tr>`).join("") || '<tr><td colspan="5" class="muted">No disagreements.</td></tr>'}</tbody></table></div></div>
+      <div class="card"><div class="card-h"><h2>Agreement by run</h2><span class="sub">calibration over time</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th>Run</th><th class="r">n</th><th class="r">Agreement</th><th class="r">κ</th></tr></thead><tbody>${
+      ms.flatMap(m => m.by_run.map(r => ({...r, metric: m.metric}))).map(r => `<tr><td>${esc(lab(r.metric))}</td><td class="mono small">${esc(r.run_id)}</td><td class="r num">${r.n}</td><td class="r num">${pct(r.agreement)}</td><td class="r num">${r.kappa == null ? "–" : fix(r.kappa, 2)}</td></tr>`).join("")}</tbody></table></div></div></div>`
+    : `<div class="card"><div class="empty">${icon("check")}<b>No reviews yet</b>Open a run, select a case in the Cases tab, and mark each judge score as Pass or Fail. Agreement appears here.</div></div>`}`;
+  $("#rvrun").onchange = () => location.hash = "#/review" + ($("#rvrun").value ? "?run=" + encodeURIComponent($("#rvrun").value) : "");
+  bindRunRows(v);
+  $("#rvexp")?.addEventListener("click", async () => {
+    const t = await api(`/api/v1/projects/${P}/reviews/export${run ? "?run_id=" + encodeURIComponent(run) : ""}`);
+    const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([t], {type: "application/x-ndjson"})); el.download = `${state.project}-judge-calibration.jsonl`; el.click();
+  });
+  if (ms.length) tableToggle($("#agc"), body => intervalChart(body, ms.filter(m => m.agreement != null).map(m => ({metric: m.metric, mean: m.agreement, ci95: m.agreement_ci, n: m.n}))),
+    () => `<table class="t"><thead><tr><th>Metric</th><th class="r">Agreement</th><th class="r">95% CI</th><th class="r">n</th></tr></thead><tbody>${ms.map(m => `<tr><td>${esc(lab(m.metric))}</td><td class="r num">${pct(m.agreement)}</td><td class="r num">${m.agreement_ci ? pct(m.agreement_ci[0]) + "–" + pct(m.agreement_ci[1]) : "–"}</td><td class="r num">${m.n}</td></tr>`).join("")}</tbody></table>`);
+}
+
+async function viewProject() {
+  crumbs(["Project & access"]); setNav("#/project");
+  const P = encodeURIComponent(state.project);
+  const pr = await api(`/api/v1/projects/${P}`);
+  const keys = pcan("keys") ? (await api(`/api/v1/projects/${P}/keys`)).keys : null;
+  const roles = ["viewer", "reviewer", "runner", "maintainer", "owner"];
+  const RD = {viewer: "Read runs, reports and non-blind datasets", reviewer: "+ review judge decisions", runner: "+ start runs, add dev/validation versions", maintainer: "+ blind sets, API keys, delete runs", owner: "+ manage members"};
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>${esc(pr.name)}</h1><p><span class="mono">${esc(pr.id)}</span> · your role: <b>${esc(pr.role)}</b>${pr.archived ? ' · <span class="badge b-warn">archived</span>' : ""}</p></div>
+    <div class="actions">${can("admin") ? `<button class="btn" id="newproj">${icon("users")}New project</button>` : ""}</div></div>
+    <div class="grid g-2e" style="margin-bottom:16px">
+      <div class="card"><div class="card-h"><h2>Members</h2><span class="sub">users and identity-provider groups</span></div>
+        <div class="table-scroll"><table class="t"><thead><tr><th>Member</th><th>Type</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody>${pr.members.map(m => `<tr><td>${esc(m.principal)}</td><td><span class="chip">${esc(m.kind)}</span></td><td>${esc(m.role)}</td><td class="small">${esc(m.added_by || "")}<div class="muted">${esc(ago(new Date(m.added_at * 1000)))}</div></td>
+          <td>${pcan("members") ? `<button class="btn sm js-rm" data-k="${esc(m.kind)}" data-p="${esc(m.principal)}">Remove</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">${state.project === "default" ? "Platform roles (viewer, runner, admin) apply to this project." : "No members yet."}</td></tr>`}</tbody></table></div>
+        ${pcan("members") ? `<form class="card-b" id="mf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line)">
+          <div class="field" style="margin:0"><label for="mk">Type</label><select class="input" id="mk"><option value="user">User</option><option value="group">IdP group</option></select></div>
+          <div class="field" style="margin:0;flex:1;min-width:160px"><label for="mp">Name</label><input class="input" id="mp" required placeholder="jane@corp.com or hr-eval-team"></div>
+          <div class="field" style="margin:0"><label for="mr">Role</label><select class="input" id="mr">${roles.map(r => `<option>${r}</option>`).join("")}</select></div>
+          <button class="btn primary">Add / change</button></form>` : ""}</div>
+      <div class="card"><div class="card-h"><h2>Roles</h2></div><div class="card-b"><table class="t"><tbody>${roles.map(r => `<tr><td><b>${r}</b></td><td class="small">${esc(RD[r])}</td></tr>`).join("")}</tbody></table>
+        <p class="small muted" style="margin:10px 0 0">Platform administrators own every project. Each change here is written to the audit log.</p></div></div></div>
+    ${keys ? `<div class="card"><div class="card-h"><h2>Project API keys</h2><span class="sub">for CI pipelines; valid in this project only</span></div>
+      <div class="table-scroll"><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Created</th><th>Expires</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>${keys.map(k => `<tr><td>${esc(k.name)}<div class="mono small muted">${esc(k.id)}</div></td><td>${esc(k.role)}</td><td class="small">${esc(k.created_by)}<div class="muted">${esc(ago(new Date(k.created_at * 1000)))}</div></td>
+        <td class="small">${k.expires_at ? esc(fullTime(new Date(k.expires_at * 1000))) : "never"}</td><td class="small">${k.last_used_at ? esc(ago(new Date(k.last_used_at * 1000))) : "never"}</td>
+        <td>${k.revoked_at ? '<span class="badge b-mute">Revoked</span>' : k.expires_at && k.expires_at * 1000 < Date.now() ? '<span class="badge b-warn">Expired</span>' : '<span class="badge b-good">Active</span>'}</td>
+        <td>${k.revoked_at ? "" : `<button class="btn sm js-rev" data-id="${esc(k.id)}">Revoke</button>`}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No keys.</td></tr>'}</tbody></table></div>
+      <form class="card-b" id="kf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line)">
+        <div class="field" style="margin:0;flex:1;min-width:160px"><label for="kn">Name</label><input class="input" id="kn" required placeholder="github-actions"></div>
+        <div class="field" style="margin:0"><label for="kr">Role</label><select class="input" id="kr">${roles.slice(0, 4).map(r => `<option ${r === "runner" ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+        <div class="field" style="margin:0"><label for="ke">Expires in (days)</label><input class="input" id="ke" type="number" min="1" value="90"></div>
+        <button class="btn primary">${icon("key")}Create key</button></form><div id="newkey"></div></div>` : ""}`;
+  $$(".js-rm").forEach(b => b.onclick = async () => { if (!confirm(`Remove ${b.dataset.p}?`)) return; try { await api(`/api/v1/projects/${P}/members?kind=${b.dataset.k}&principal=${encodeURIComponent(b.dataset.p)}`, {method: "DELETE"}); toast("Removed"); viewProject(); } catch (e) { toast(e.message, true); } });
+  $("#mf")?.addEventListener("submit", async e => { e.preventDefault(); try { await api(`/api/v1/projects/${P}/members`, {method: "PUT", body: JSON.stringify({kind: $("#mk").value, principal: $("#mp").value.trim(), role: $("#mr").value})}); toast("Saved"); viewProject(); } catch (err) { toast(err.message, true); } });
+  $$(".js-rev").forEach(b => b.onclick = async () => { if (!confirm("Revoke this key? Pipelines using it will stop working.")) return; try { await api(`/api/v1/projects/${P}/keys/${b.dataset.id}`, {method: "DELETE"}); toast("Revoked"); viewProject(); } catch (e) { toast(e.message, true); } });
+  $("#kf")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    try { const k = await api(`/api/v1/projects/${P}/keys`, {method: "POST", body: JSON.stringify({name: $("#kn").value, role: $("#kr").value, expires_days: +$("#ke").value || null})});
+      $("#newkey").innerHTML = `<div class="banner good" style="margin:0 16px 16px">${icon("key")}<div><b>Copy this key now.</b> It is shown once; only its hash is stored.<div class="mono" style="margin-top:6px;word-break:break-all;user-select:all">${esc(k.key)}</div></div></div>`; }
+    catch (err) { toast(err.message, true); }
+  });
+  $("#newproj")?.addEventListener("click", () => {
+    const m = document.createElement("div"); m.className = "modal";
+    m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>New project</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+      <form class="card-b" id="npf"><div class="field"><label for="npi">Id</label><input class="input" id="npi" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="hr-assistant"></div>
+      <div class="field"><label for="npn">Name</label><input class="input" id="npn" required placeholder="HR assistant"></div><div class="field"><label for="npd">Description</label><input class="input" id="npd"></div>
+      <p class="hint">Put this project's configs in <code>&lt;configs_dir&gt;/&lt;id&gt;/</code> on the server, then add members.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">Create</button></div></form></div>`;
+    document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
+    $("#npf", m).onsubmit = async e => { e.preventDefault(); try { const p = await api("/api/v1/projects", {method: "POST", body: JSON.stringify({id: $("#npi", m).value, name: $("#npn", m).value, description: $("#npd", m).value})});
+      m.remove(); state.me = await api("/api/v1/me"); state.project = p.id; localStorage.setItem("evalkit_project", p.id); shell(); route(); toast("Project created"); } catch (err) { toast(err.message, true); } };
+  });
+}
+
+async function viewWorkers() {
+  crumbs(["Workers"]); setNav("#/workers");
+  const v = $("#view");
+  if (!can("admin")) { v.innerHTML = `<div class="card"><div class="empty">${icon("lock")}<b>Administrators only</b>Worker status needs the admin role.</div></div>`; return; }
+  const draw = async () => {
+    const w = await api("/api/v1/workers");
+    const q = w.queue || {};
+    const WS = {running: ["b-good", "Running"], draining: ["b-warn", "Draining"], stopped: ["b-mute", "Stopped"], unresponsive: ["b-bad", "Unresponsive"]};
+    v.innerHTML = `<div class="page-h"><div><h1>Workers</h1><p>Every process that runs jobs from the shared queue. A worker that stops responding has its jobs taken over by another after the lease expires.</p></div></div>
+      <div class="grid g-tiles" style="margin-bottom:16px">${["queued", "running", "finished", "failed"].map(s => tile(s[0].toUpperCase() + s.slice(1) + " jobs", String(q[s] || 0), "", "<span>all projects</span>")).join("")}</div>
+      <div class="card"><div class="table-scroll"><table class="t"><thead><tr><th>Worker</th><th>Host</th><th>Status</th><th class="r">Slots</th><th class="r">Running</th><th>Version</th><th>Started</th><th>Last heartbeat</th></tr></thead><tbody>${w.workers.map(x => `<tr>
+        <td class="mono small">${esc(x.id)}${x.id === w.this_server.id ? ' <span class="chip">this server</span>' : ""}</td><td>${esc(x.host)}</td><td><span class="badge ${(WS[x.status] || ["b-mute"])[0]}">${esc((WS[x.status] || [0, x.status])[1])}</span></td>
+        <td class="r num">${x.slots}</td><td class="r num">${x.running}</td><td class="mono small">${esc(x.version || "")}</td><td>${esc(ago(new Date(x.started_at * 1000)))}</td><td>${esc(ago(new Date(x.heartbeat_at * 1000)))}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No workers have reported in the last hour.</td></tr>'}</tbody></table></div></div>`;
+  };
+  await draw(); state.timers.push(setInterval(draw, 5000));
 }
 
 async function viewMonitoring() {
   crumbs(["Monitoring"]); setNav("#/monitoring");
-  const {windows} = await api("/api/v1/monitoring");
+  let windows = [];
+  try { ({windows} = await api("/api/v1/monitoring")); } catch { /* not a member of the default project */ }
   const v = $("#view");
   if (!windows.length) {
     v.innerHTML = `<div class="page-h"><div><h1>Monitoring</h1><p>Quality of live traffic, scored from OpenTelemetry traces.</p></div></div>
@@ -962,6 +1212,9 @@ async function route() {
     else if (path === "/compare") await viewCompare(params);
     else if (path === "/jobs") await viewJobs();
     else if (path === "/datasets") await viewDatasets();
+    else if (path === "/review") await viewReview(params);
+    else if (path === "/project") await viewProject();
+    else if (path === "/workers") await viewWorkers();
     else if (path === "/monitoring") await viewMonitoring();
     else if (path === "/plugins") await viewPlugins();
     else if (path === "/audit") await viewAudit();
@@ -980,7 +1233,7 @@ let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTime
     const r = await fetch("/api/v1/me", {credentials: "same-origin", headers});
     const me = await r.json();
     if (!me.authenticated) return renderLogin();
-    state.me = me; shell(); route();
+    state.me = me; pickProject(); shell(); route();
   } catch { renderLogin(); }
 })();
 </script>

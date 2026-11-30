@@ -50,7 +50,8 @@ dashboard = ["streamlit>=1.30", "pandas>=2.0"]
 embeddings = ["sentence-transformers>=3.0"]
 dev = ["pytest>=8.0", "httpx>=0.27", "starlette>=0.37", "uvicorn>=0.29", "pyjwt[crypto]>=2.8", "itsdangerous>=2.1",
        "openai>=1.40", "mcp>=1.0", "qdrant-client>=1.10", "opentelemetry-sdk>=1.25",
-       "opentelemetry-exporter-otlp-proto-http>=1.25"]
+       "opentelemetry-exporter-otlp-proto-http>=1.25", "psutil>=5.9"]
+bench = ["psutil>=5.9"]
 all = ["evalkit[openai,anthropic,azure,aws,gcp,postgres,qdrant,pinecone,weaviate,mcp,otel,server,dashboard]"]
 
 [project.scripts]

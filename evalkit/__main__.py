@@ -24,13 +24,15 @@ Plugins and configuration
 
 Server, traces and monitoring
   python -m evalkit serve [--config server.yaml] [--host H --port P]   REST API + OTLP receiver + dashboard
+  python -m evalkit worker [--config server.yaml] [--slots N]        run queued jobs (scale out; drains on Ctrl+C)
+  python -m evalkit bench [--cases 2000] [--jobs 4] [--workers 2]     load test the job platform (see docs/benchmarks.md)
   python -m evalkit monitor CONFIG [--window-hours 24]   score sampled live traces, alert on regressions
   python -m evalkit otel import FILES... --out cases.jsonl          turn recorded traces into test cases
 
 Security and operations
   python -m evalkit export-attacks --token T --out DIR   attack docs for a staging DB
   python -m evalkit purge CONFIG --older-than-days 30 [--dry-run]   retention
-  python -m evalkit audit-verify [PATH]             check the audit log's hash chain
+  python -m evalkit audit-verify [PATH] [--db URL]  check the audit log's hash chain (file or database)
   python -m evalkit keygen                          new key for encrypted judge caches
 """
 from __future__ import annotations
@@ -107,6 +109,19 @@ def main(argv=None) -> int:
     pu = sub.add_parser("purge"); pu.add_argument("config"); pu.add_argument("--older-than-days", type=float, required=True)
     pu.add_argument("--dry-run", action="store_true")
     av = sub.add_parser("audit-verify"); av.add_argument("path", nargs="?")
+    av.add_argument("--db", help="control-plane database URL (audit events stored there)")
+    wk = sub.add_parser("worker"); wk.add_argument("--config"); wk.add_argument("--slots", type=int)
+    bn = sub.add_parser("bench"); bn.add_argument("--cases", type=int, default=2000)
+    bn.add_argument("--jobs", type=int, default=4); bn.add_argument("--workers", type=int, default=2)
+    bn.add_argument("--slots", type=int, default=2); bn.add_argument("--concurrency", type=int, default=16)
+    bn.add_argument("--latency-ms", type=float, default=50); bn.add_argument("--error-rate", type=float, default=0.01)
+    bn.add_argument("--database", help="control-plane DB URL (default: a fresh SQLite file)")
+    bn.add_argument("--kill-worker", action="store_true", help="kill one worker mid-run to measure failover")
+    bn.add_argument("--out", default="results/bench")
+    bn.add_argument("--arrival", choices=["burst", "steady"], default="burst",
+                    help="burst: submit all jobs at once (peak); steady: one every --gap seconds (sustained)")
+    bn.add_argument("--gap", type=float, default=5.0); bn.add_argument("--agents", type=int, default=0, help="mock agent processes (default: one per job, max 8)")
+    bn.add_argument("--lease", type=float, default=10.0); bn.add_argument("--label", default="")
     sub.add_parser("keygen")
     sv = sub.add_parser("serve"); sv.add_argument("--config"); sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8080)
@@ -251,9 +266,21 @@ def _dispatch(a, runner) -> int:
 
     if a.cmd == "audit-verify":
         from . import audit
-        ok, msg = audit.verify(a.path)
+        if a.db:
+            from .control.db import Database
+            ok, msg = audit.verify_db(Database(a.db))
+        else:
+            ok, msg = audit.verify(a.path)
         print(("OK: " if ok else "TAMPERED: ") + msg)
         return 0 if ok else 1
+
+    if a.cmd == "worker":
+        from .server.app import run_workers
+        return run_workers(a.config, slots=a.slots)
+
+    if a.cmd == "bench":
+        from .bench import main as bench_main
+        return bench_main(a)
 
     if a.cmd == "serve":
         from .server.app import serve

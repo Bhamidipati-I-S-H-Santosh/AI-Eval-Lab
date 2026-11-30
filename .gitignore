@@ -14,3 +14,9 @@ dist/
 
 # Your own Azure test questions (may contain internal content)
 examples/azure/cases.jsonl
+
+# Local supply-chain scan outputs (scripts/supply_chain_check.py)
+results/supply-chain/
+
+# Raw benchmark working folders (python -m evalkit bench); published results live in docs/benchmarks/
+results/bench/

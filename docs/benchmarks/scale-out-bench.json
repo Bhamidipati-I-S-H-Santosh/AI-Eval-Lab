@@ -1,0 +1,217 @@
+{
+  "label": "scale-out-r2",
+  "started": "2026-11-30T12:54:11",
+  "environment": {
+    "os": "Windows 10 (10.0.26300)",
+    "machine": "AMD64",
+    "python": "3.11.9",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+    "logical_cpus": 12,
+    "database": "sqlite:results\\bench\\published\\20261130-125316\\scale-out-r2-20261130-125410\\control.db (SQLite 3.45.1)",
+    "ram_gb": 15.6,
+    "physical_cpus": 10,
+    "evalkit": "0.3.0"
+  },
+  "configuration": {
+    "jobs": 8,
+    "cases_per_job": 1000,
+    "workers": 4,
+    "slots_per_worker": 2,
+    "concurrency_per_job": 16,
+    "agent_latency_ms": 50,
+    "agent_error_rate": 0.01,
+    "agent_servers": 8,
+    "retries": 2,
+    "arrival": "burst",
+    "arrival_gap_s": null,
+    "lease_seconds": 10.0,
+    "kill_worker": false,
+    "price_usd_per_1m": {
+      "input": 3.0,
+      "output": 15.0
+    }
+  },
+  "results": {
+    "wall_seconds": 8.69,
+    "evaluations": 8000,
+    "throughput_per_s": 921.1,
+    "theoretical_max_per_s": 2560.0,
+    "efficiency": 0.36,
+    "jobs_finished": 8,
+    "jobs_failed": 0,
+    "case_failure_rate_after_retries": 0.0,
+    "agent_latency_s": {
+      "p50": 0.057,
+      "p95": 0.082,
+      "p99": 1.091,
+      "mean": 0.0693
+    },
+    "queue_wait_s": {
+      "p50": 0.221,
+      "max": 0.26
+    },
+    "job_duration_s": {
+      "p50": 7.865,
+      "max": 8.36
+    },
+    "worker_cpu_percent_of_one_core": {
+      "mean": 478.3,
+      "peak": 693.7
+    },
+    "worker_cpu_percent_of_machine": {
+      "mean": 39.9,
+      "peak": 57.8
+    },
+    "machine_cpu_percent": {
+      "mean": 59.9,
+      "peak": 88.0
+    },
+    "worker_rss_mb_total": {
+      "mean": 190.4,
+      "peak": 216.3
+    },
+    "tokens": {
+      "input": 2808852,
+      "output": 638441,
+      "per_evaluation": 430.9
+    },
+    "cost_usd": {
+      "total": 18.0032,
+      "per_evaluation": 0.0022504,
+      "per_1000_evaluations": 2.2504
+    },
+    "duplicate_successful_records": 0,
+    "job_attempts_total": 8,
+    "failover": null,
+    "control_plane_ops": {
+      "jobs": 200,
+      "seconds": 0.147,
+      "jobs_per_s": 1362.6,
+      "note": "claim + heartbeat + complete, one client, same database"
+    },
+    "database_size_mb": 0.21
+  },
+  "jobs": [
+    {
+      "job": "46cb35efea98",
+      "run_id": "bench-000",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:19040:4442bf",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.2,
+      "duration_s": 7.15,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "6f1480373cc0",
+      "run_id": "bench-001",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:7760:edecf2",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.202,
+      "duration_s": 7.56,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "c37734fd0fa0",
+      "run_id": "bench-002",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:7760:edecf2",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.203,
+      "duration_s": 7.09,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "907180d2f64a",
+      "run_id": "bench-003",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:30900:084294",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.215,
+      "duration_s": 8.29,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "901a87add798",
+      "run_id": "bench-004",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:13092:718bf6",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.227,
+      "duration_s": 7.89,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "e6960f7b9d87",
+      "run_id": "bench-005",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:19040:4442bf",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.232,
+      "duration_s": 7.84,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "872eefc908e0",
+      "run_id": "bench-006",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:13092:718bf6",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.245,
+      "duration_s": 8.12,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    },
+    {
+      "job": "3ed59c2d192b",
+      "run_id": "bench-007",
+      "status": "finished",
+      "gates": "PASSED",
+      "attempts": 1,
+      "worker": "DESKTOP-GNP9PV8:30900:084294",
+      "cases": 1000,
+      "errors": 0,
+      "queue_wait_s": 0.26,
+      "duration_s": 8.36,
+      "reclaimed": false,
+      "report_cases": 1000,
+      "run_status": "complete"
+    }
+  ],
+  "output_dir": "results\\bench\\published\\20261130-125316\\scale-out-r2-20261130-125410"
+}

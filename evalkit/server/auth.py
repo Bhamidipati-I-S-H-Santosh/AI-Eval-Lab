@@ -9,6 +9,7 @@ server config:
       client_id: ${OIDC_CLIENT_ID}                               # dashboard login (authorization code + PKCE)
       client_secret: ${secret:oidc-client-secret}                # optional for public clients
       roles_claim: roles                                         # or groups
+      groups_claim: groups                                       # IdP groups, for project membership
       role_map: {EvalAdmins: admin, EvalRunners: runner}         # IdP role/group -> evalkit role
       default_role: viewer                                       # signed-in users without a mapped role
     api_keys:                                                    # for CI jobs and OTLP exporters
@@ -43,6 +44,8 @@ class Principal:
     name: str
     roles: set[str] = field(default_factory=set)
     via: str = "anonymous"
+    groups: set[str] = field(default_factory=set)     # IdP groups (project membership by group)
+    scope: dict | None = None                          # project API key: {project: role}
 
     def can(self, perm: str) -> bool:
         return any(perm in PERMISSIONS.get(r, set()) for r in self.roles)
@@ -58,6 +61,7 @@ class OidcVerifier:
 
     def __init__(self, issuer: str, audience: str | list[str] | None = None, client_id: str | None = None,
                  client_secret: str | None = None, roles_claim: str = "roles", role_map: dict | None = None,
+                 groups_claim: str = "groups",
                  default_role: str | None = None, jwks: dict | None = None, discovery: dict | None = None,
                  name_claims: tuple = ("preferred_username", "email", "upn", "sub"), leeway: int = 60, **_):
         import jwt  # PyJWT
@@ -66,6 +70,7 @@ class OidcVerifier:
         self.audience = audience or client_id
         self.client_id, self.client_secret = client_id, client_secret
         self.roles_claim, self.role_map, self.default_role = roles_claim, role_map or {}, default_role
+        self.groups_claim = groups_claim
         self.name_claims, self.leeway = name_claims, leeway
         self._discovery = discovery
         self._jwks = jwks
@@ -113,7 +118,9 @@ class OidcVerifier:
         if not roles and self.default_role:
             roles = {self.default_role}
         name = next((str(claims[c]) for c in self.name_claims if claims.get(c)), "unknown")
-        return Principal(name=name, roles=roles, via=via)
+        g = claims.get(self.groups_claim) or []
+        groups = {str(x) for x in ([g] if isinstance(g, str) else g)}
+        return Principal(name=name, roles=roles, via=via, groups=groups)
 
     # ----- browser login: authorization code + PKCE -----
     def login_url(self, redirect_uri: str, session: dict) -> str:
@@ -148,6 +155,8 @@ class OidcVerifier:
 
 
 class Authenticator:
+    key_lookup = None      # set by the server: project API keys stored in the database
+
     def __init__(self, cfg: dict | None):
         from ..secrets import resolve_config
         cfg = resolve_config(cfg or {"mode": "none"})
@@ -172,6 +181,9 @@ class Authenticator:
             p = self.api_keys.get(hashlib.sha256(key.encode()).hexdigest())
             if p:
                 return p
+            p = self.key_lookup(key) if self.key_lookup else None
+            if p:
+                return p
             raise AccessDeniedError("unknown API key")
         if self.mode == "none":
             return Principal("local-dev", {"admin"}, "none")
@@ -179,7 +191,11 @@ class Authenticator:
             token = authz[7:]
             if hashlib.sha256(token.encode()).hexdigest() in self.api_keys:
                 return self.api_keys[hashlib.sha256(token.encode()).hexdigest()]
+            p = self.key_lookup(token) if self.key_lookup else None
+            if p:
+                return p
             return self.oidc.principal(self.oidc.verify(token), via="oidc-bearer")
         if session and session.get("user") and session.get("exp", 0) > time.time():
-            return Principal(session["user"], set(session.get("roles", [])), "oidc-session")
+            return Principal(session["user"], set(session.get("roles", [])), "oidc-session",
+                             groups=set(session.get("groups", [])))
         raise AccessDeniedError("authentication required")

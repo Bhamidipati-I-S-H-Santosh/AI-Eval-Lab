@@ -1,0 +1,36 @@
+{
+  "_about": "Triaged bandit findings that are accepted (false positives in context). scripts/supply_chain_check.py fails when a file has MORE findings of a test id than listed here, or any finding not listed. Matching is by file + test id + count (line numbers are ignored so edits elsewhere do not break it). Every entry needs a reason; review this list when the file changes.",
+  "gate": {"min_severity": "MEDIUM", "min_confidence": "MEDIUM"},
+  "accepted": [
+    {
+      "file": "evalkit/embeddings.py",
+      "test_id": "B324",
+      "count": 1,
+      "reason": "MD5 is used for feature hashing in the offline hash embedder (token -> vector bucket), not for integrity or authentication."
+    },
+    {
+      "file": "evalkit/adapters/cloud/bedrock_agent.py",
+      "test_id": "B324",
+      "count": 1,
+      "reason": "SHA-1 builds a fallback display id ('sha1:...') for a retrieved chunk that has no source id; no security decision depends on it."
+    },
+    {
+      "file": "evalkit/ui.py",
+      "test_id": "B310",
+      "count": 1,
+      "reason": "urlopen() targets a fixed http://127.0.0.1:<port>/healthz URL built by ui.url(); the scheme is never user-controlled."
+    },
+    {
+      "file": "evalkit/adapters/retrievers/pgvector.py",
+      "test_id": "B608",
+      "count": 1,
+      "reason": "Only table/column identifiers are interpolated; they are validated against ^[A-Za-z_][A-Za-z0-9_]{0,62}$ and double-quoted by quote_ident(). All values are bound parameters (%s)."
+    },
+    {
+      "file": "evalkit/control/jobs.py",
+      "test_id": "B608",
+      "count": 1,
+      "reason": "_finish() interpolates column NAMES taken from internal keyword arguments (run_id, gates) chosen by evalkit code, never from requests; all values are bound parameters (%s). Re-triage if callers ever pass user-supplied keys."
+    }
+  ]
+}

@@ -20,7 +20,7 @@ It has three parts:
    measures correctness, retrieval, tool use, cost, latency and resistance to
    injection.
 
-## Platform (0.2.0)
+## Platform (0.3.0)
 
 evalkit has grown into a self-hosted evaluation platform that works across
 clouds, model vendors and agent frameworks. It has:
@@ -32,6 +32,21 @@ clouds, model vendors and agent frameworks. It has:
 - a REST API and dashboard with SSO and RBAC;
 - production monitoring;
 - Docker, Helm and CI templates.
+
+New in 0.3.0 ([docs/enterprise.md](docs/enterprise.md)):
+
+- a durable job queue in PostgreSQL (or SQLite on one host), shared by any number
+  of API servers and `evalkit worker` processes, with leases, failover, graceful
+  drain, cancel and priorities;
+- projects with five roles, IdP-group membership and expiring project API keys;
+- versioned datasets with dev / validation / blind splits, protected blind sets,
+  leakage checks and per-version run limits;
+- human review of judge decisions, with per-metric judge-to-human agreement
+  (Cohen's kappa, bias, reliability) and a calibration export;
+- a load-test harness with published results ([docs/benchmarks.md](docs/benchmarks.md));
+- SBOMs, dependency / image / secret scanning, signed images and a SOC 2
+  readiness mapping ([docs/supply-chain.md](docs/supply-chain.md),
+  [docs/compliance.md](docs/compliance.md)).
 
 See [docs/index.md](docs/index.md).
 

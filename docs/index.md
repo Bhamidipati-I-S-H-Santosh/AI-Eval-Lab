@@ -24,6 +24,10 @@ framework that emits OpenTelemetry traces.
 | Operating it | |
 |---|---|
 | [Deployment](deployment.md) | server, dashboard, SSO, Docker, Helm, CI/CD templates, distributed runs |
+| [Enterprise control plane](enterprise.md) | durable distributed jobs and failover, projects and access, dataset versions and blind sets, human review and judge reliability |
+| [Benchmarks](benchmarks.md) | load-test method and published results: throughput, latency, failover, cost |
+| [Supply chain](supply-chain.md) | SBOM, vulnerability and secret scanning, signed images, admission policies |
+| [Compliance readiness](compliance.md) | SOC 2 / ISO 27001 controls mapped to features and evidence |
 | [Security and privacy](security.md) | data flows, egress allowlist, PII redaction, RBAC, audit log, retention |
 | [Identity-aware testing](identity-testing.md) | catch agents that leak documents across permission boundaries |
 | [Production monitoring](monitoring.md) | score live traffic, version tracking, regression alerts |

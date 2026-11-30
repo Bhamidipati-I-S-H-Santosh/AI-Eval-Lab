@@ -1,0 +1,31 @@
+# Sigstore policy-controller: admit evalkit images only if they were signed
+# keylessly by this repository's release workflow for a v* tag AND carry a
+# signed CycloneDX SBOM attestation from the same workflow.
+#
+#   helm repo add sigstore https://sigstore.github.io/helm-charts
+#   helm install policy-controller sigstore/policy-controller -n cosign-system --create-namespace
+#   kubectl label namespace evalkit policy.sigstore.dev/include=true    # enforcement is opt-in per namespace
+#   kubectl apply -f deploy/policies/sigstore-cluster-image-policy.yaml
+#
+# Forks: change the image glob and the subjectRegExp to your registry / repo.
+# Images that match NO ClusterImagePolicy are rejected in included namespaces
+# unless you configure the controller's no-match policy (allow/warn/deny).
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: evalkit-signed-release
+spec:
+  images:
+    - glob: "ghcr.io/bhamidipati-i-s-h-santosh/ai-eval-lab**"
+  authorities:
+    - name: evalkit-release-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subjectRegExp: '^https://github\.com/Bhamidipati-I-S-H-Santosh/AI-Eval-Lab/\.github/workflows/supply-chain\.yml@refs/tags/v.+$'
+      ctlog:
+        url: https://rekor.sigstore.dev
+      attestations:
+        - name: cyclonedx-sbom
+          predicateType: cyclonedx      # cosign attest --type cyclonedx  (https://cyclonedx.org/bom)
