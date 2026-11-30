@@ -5,6 +5,7 @@ import json
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
@@ -399,8 +400,7 @@ def flaky_429(q):
 def test_transient_errors_are_retried(tmp_path):
     FLAKY["n"] = 0
     cfg = _cfg(tmp_path, n=2, extra={"run": {"concurrency": 1, "retries": {"max_attempts": 2, "backoff_s": 0}}})
-    text = open(cfg, encoding="utf-8").read().replace("counting_agent", "flaky_429")
-    open(cfg, "w", encoding="utf-8").write(text)
+    Path(cfg).write_text(Path(cfg).read_text(encoding="utf-8").replace("counting_agent", "flaky_429"), encoding="utf-8")
     report, _ = runner.run(cfg, log=lambda *a: None)
     assert report["overall"]["error"]["mean"] == 0.0 and FLAKY["n"] == 4
 
@@ -456,8 +456,8 @@ def test_egress_allowlist_blocks_unapproved_hosts(tmp_path):
 def test_redact_stored_results(tmp_path):
     CALLS.update(n=0, crash_after=None)
     cfg = _cfg(tmp_path, n=1, extra={"privacy": {"redact_stored": True}})
-    text = open(cfg, encoding="utf-8").read().replace("q0", "email me at bob@corp.example")
-    open(cfg, "w", encoding="utf-8").write(text)
+    Path(cfg).write_text(Path(cfg).read_text(encoding="utf-8").replace("q0", "email me at bob@corp.example"),
+                         encoding="utf-8")
     (tmp_path / "cases.jsonl").write_text(json.dumps({"id": "c0", "input": "email me at bob@corp.example"}) + "\n",
                                           encoding="utf-8")
     _, run_dir = runner.run(cfg, log=lambda *a: None)

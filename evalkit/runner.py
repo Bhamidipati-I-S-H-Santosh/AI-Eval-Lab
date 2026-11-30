@@ -11,7 +11,6 @@ Distributed: workers sharing a storage backend each run a slice
 from __future__ import annotations
 
 import json
-import logging
 import re
 import statistics
 import threading
@@ -35,8 +34,6 @@ from .storage import build_storage, record_key
 from .storage.local import LocalStorage
 from .types import AgentResult, TestCase
 from .utils import import_object
-
-log_ = logging.getLogger("evalkit.runner")
 
 
 def load_config(path: str | Path) -> dict:
@@ -251,11 +248,10 @@ def run_cases(system, cases, retriever, attack_cfg: dict, repeats: int, concurre
                     log(f"  ran {n}/{len(normal)}")
 
     mode = attack_cfg.get("mode", "wrapper")
-    if attacks and mode == "wrapper":
-        if not system.supports_retriever_injection or retriever is None:
-            log("  ! skipping attack cases: wrapper mode needs a 'retriever' in the config and a "
-                "system that supports set_retriever (use mode: mcp or external otherwise)")
-            attacks = []
+    if attacks and mode == "wrapper" and (not system.supports_retriever_injection or retriever is None):
+        log("  ! skipping attack cases: wrapper mode needs a 'retriever' in the config and a "
+            "system that supports set_retriever (use mode: mcp or external otherwise)")
+        attacks = []
     # Attack cases run one at a time because swapping the retriever is global state.
     for c, i in attacks:
         if stop.get("reason"):

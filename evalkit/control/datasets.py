@@ -264,7 +264,7 @@ def _parse_cases(body: bytes) -> list[dict]:
         try:
             load_cases(p)                 # validates JSON, required fields, duplicate ids
         except Exception as e:
-            raise ValueError(f"invalid dataset: {e}")
+            raise ValueError(f"invalid dataset: {e}") from e
     return [json.loads(line) for line in body.decode("utf-8").splitlines() if line.strip()]
 
 

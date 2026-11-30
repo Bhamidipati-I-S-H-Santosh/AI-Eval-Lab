@@ -437,10 +437,10 @@ def test_elastic_aws_sigv4_auth_is_attached():
     from evalkit.auth import AwsSigV4Auth
     sess = FakeSession(_es_handler)
     fake_boto = SimpleNamespace(get_credentials=lambda: None)
-    r = REGISTRY.build("retriever", {"type": "opensearch", "flavor": "opensearch", "url": "https://os.aws",
-                                     "index": "docs", "session": sess,
-                                     "auth": {"type": "aws_sigv4", "service": "es", "region": "us-east-1",
-                                              "session": fake_boto}})
+    REGISTRY.build("retriever", {"type": "opensearch", "flavor": "opensearch", "url": "https://os.aws",
+                                 "index": "docs", "session": sess,
+                                 "auth": {"type": "aws_sigv4", "service": "es", "region": "us-east-1",
+                                          "session": fake_boto}})
     assert isinstance(sess.auth, AwsSigV4Auth) and sess.auth.service == "es"
 
 

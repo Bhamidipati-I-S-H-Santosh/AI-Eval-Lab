@@ -1,6 +1,9 @@
 {
   "_about": "Triaged bandit findings that are accepted (false positives in context). scripts/supply_chain_check.py fails when a file has MORE findings of a test id than listed here, or any finding not listed. Matching is by file + test id + count (line numbers are ignored so edits elsewhere do not break it). Every entry needs a reason; review this list when the file changes.",
-  "gate": {"min_severity": "MEDIUM", "min_confidence": "MEDIUM"},
+  "gate": {
+    "min_severity": "MEDIUM",
+    "min_confidence": "MEDIUM"
+  },
   "accepted": [
     {
       "file": "evalkit/embeddings.py",
@@ -31,6 +34,12 @@
       "test_id": "B608",
       "count": 1,
       "reason": "_finish() interpolates column NAMES taken from internal keyword arguments (run_id, gates) chosen by evalkit code, never from requests; all values are bound parameters (%s). Re-triage if callers ever pass user-supplied keys."
+    },
+    {
+      "file": "evalkit/control/ops.py",
+      "test_id": "B608",
+      "count": 3,
+      "reason": "Only table and column identifiers are interpolated: table names come from the fixed TABLES list in the same module, and column names are restricted to the columns the target table actually has (read from the database schema, checked by _ident). Every value is a bound parameter (%s)."
     }
   ]
 }

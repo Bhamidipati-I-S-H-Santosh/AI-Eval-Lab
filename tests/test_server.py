@@ -11,7 +11,6 @@ pytest.importorskip("starlette")
 pytest.importorskip("httpx")
 from starlette.testclient import TestClient  # noqa: E402
 
-from evalkit import audit  # noqa: E402
 from evalkit.errors import AccessDeniedError, ConfigError  # noqa: E402
 from evalkit.server.app import create_app  # noqa: E402
 from evalkit.server.auth import OidcVerifier  # noqa: E402

@@ -28,10 +28,6 @@ import uuid
 
 from .db import Database, dumps, loads
 
-ACTIVE = ("queued", "running")
-FINAL = ("finished", "failed", "cancelled")
-
-
 def worker_identity() -> str:
     return f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
 

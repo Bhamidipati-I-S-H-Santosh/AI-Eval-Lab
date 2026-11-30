@@ -97,12 +97,16 @@ helm install evalkit deploy/helm/evalkit -f my-values.yaml
 The chart: non-root, read-only root filesystem, all capabilities dropped,
 seccomp `RuntimeDefault`, a NetworkPolicy (optional egress restriction),
 workload-identity service account annotations (IRSA, Azure WI, GKE WI),
-config checksums for rollouts, a PVC for local storage, and CronJobs for
-`evalkit monitor` and retention (`evalkit purge`).
+config checksums for rollouts, a PVC for local storage, a separately scaled
+worker Deployment (`workers.replicaCount`), and CronJobs for `evalkit monitor`,
+retention (`evalkit retention`) and optional nightly backups (`evalkit backup`).
 
 ## 6. Distributed runs
 
-For large datasets, run shards in parallel against shared storage:
+Jobs submitted to the server (dashboard, API) are spread over all workers by the
+shared job queue, with failover: see [enterprise.md](enterprise.md). To split one
+very large run across machines without the server, run shards against shared
+storage:
 
 ```bash
 evalkit prepare evals/big.yaml --run-id nightly-42                 # freezes the cases (incl. attack tokens)
@@ -116,7 +120,10 @@ is simply re-run (finished cases are skipped).
 
 ## Scaling notes
 
-- With `storage.type: local` run one API replica (the job queue is in memory).
-  Use shared storage and shard workers to scale execution.
+- The job queue lives in the control-plane database. With the default SQLite
+  file and local storage, run one host. For several API replicas and workers,
+  use PostgreSQL (`database.url`) and shared result storage, then scale workers
+  (`evalkit worker`, Helm `workers.replicaCount`). Operations (metrics, logs,
+  backups, retention): [operations.md](operations.md).
 - `run.concurrency` and `run.rate_limit` bound the load on the system under
   test; `budget` bounds spend per run.

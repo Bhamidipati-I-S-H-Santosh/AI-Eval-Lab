@@ -24,6 +24,7 @@ framework that emits OpenTelemetry traces.
 | Operating it | |
 |---|---|
 | [Deployment](deployment.md) | server, dashboard, SSO, Docker, Helm, CI/CD templates, distributed runs |
+| [Operations](operations.md) | monitoring (Prometheus), JSON logs, rate limits, API-key expiry and rotation, backup and restore, retention, data deletion |
 | [Enterprise control plane](enterprise.md) | durable distributed jobs and failover, projects and access, dataset versions and blind sets, human review and judge reliability |
 | [Benchmarks](benchmarks.md) | load-test method and published results: throughput, latency, failover, cost |
 | [Supply chain](supply-chain.md) | SBOM, vulnerability and secret scanning, signed images, admission policies |

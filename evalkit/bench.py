@@ -69,7 +69,7 @@ def serve_mock_agent(port: int, latency_ms: float, error_rate: float, seed: int 
             self.wfile.write(out)
 
     class Server(ThreadingHTTPServer):
-        def handle_error(self, request, client_address):    # a killed client resets its sockets: expected
+        def handle_error(self, request, _client_address):   # a killed client resets its sockets: expected
             pass
 
     srv = Server(("127.0.0.1", port), H)
@@ -319,7 +319,7 @@ def run_bench(cases: int = 2000, jobs: int = 4, workers: int = 2, slots: int = 2
 
     # ---------- collect ----------
     js = [q.get(i) for i in ids]
-    lat, errors, attempts_total, tokens_in, tokens_out, cost = [], 0, 0, 0, 0, 0.0
+    lat, errors, attempts_total, tokens_in, tokens_out = [], 0, 0, 0, 0
     dup_records = 0
     per_job = []
     for j in js:

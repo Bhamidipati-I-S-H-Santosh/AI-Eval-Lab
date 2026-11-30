@@ -357,4 +357,3 @@ def higher_is_better(name: str) -> bool:
     return True if name == "task_success" else REGISTRY[name].higher_is_better
 
 
-DEFAULT_METRICS = ["task_success"] + [n for n in REGISTRY]

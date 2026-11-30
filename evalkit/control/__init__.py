@@ -7,7 +7,7 @@ server.yaml:
     url: ${secret:evalkit-db-url}     # postgresql://... for several servers; sqlite:///... for one host
   workers:
     enabled: true                     # run jobs in this process (false: API only; use `evalkit worker`)
-    slots: 2                          # jobs run at once by this process
+    slots: 2                          # jobs run at once by this process (old name: max_parallel_runs)
     lease_seconds: 60                 # a dead worker's job is picked up by another after this long
     drain_seconds: 60                 # on shutdown, wait this long for running jobs before handing them back
     max_attempts: 3                   # a job whose worker keeps dying is failed after this many tries
@@ -26,6 +26,31 @@ from .db import Database, open_database
 from .jobs import JobQueue
 from .reviews import Reviews
 from .worker import WorkerPool
+
+
+def server_storages(cfg: dict):
+    """(storage, local) for a server config: the configured result storage, and the local
+    working folder runs write to (the same object when storage is local)."""
+    from ..storage import build_storage
+    from ..storage.local import LocalStorage
+    output_dir = cfg.get("output_dir", "results/evalkit")
+    storage = build_storage(cfg.get("storage"), default_root=output_dir)
+    if isinstance(storage, LocalStorage):
+        return storage, storage
+    return storage, LocalStorage(root=output_dir)
+
+
+def open_server(config_path: str | None, slots: int | None = None):
+    """(platform, storage, local, cfg) from server.yaml, without starting workers or the API.
+    Used by `evalkit worker` and the admin commands (backup, restore, retention, ...)."""
+    from ..secrets import resolve_config
+    from ..server.app import load_server_config
+    cfg = resolve_config(load_server_config(config_path))
+    if slots:
+        cfg.setdefault("workers", {})["slots"] = slots
+    storage, local = server_storages(cfg)
+    plat = Platform(cfg, local.root, cfg.get("configs_dir", "configs"), storage_cfg=cfg.get("storage"))
+    return plat, storage, local, cfg
 
 
 class Platform:
@@ -83,10 +108,6 @@ class Platform:
     def run_record(self, run_id: str) -> dict | None:
         return self.db.one("SELECT * FROM runs WHERE run_id = %s", (run_id,))
 
-    def run_project(self, run_id: str) -> str:
-        r = self.run_record(run_id)
-        return r["project"] if r else DEFAULT_PROJECT
-
     def run_records(self) -> dict[str, dict]:
         return {r["run_id"]: r for r in self.db.query("SELECT * FROM runs")}
 
@@ -135,8 +156,7 @@ class Platform:
             self.pool.start()
 
     def shutdown(self, drain_seconds: float | None = None) -> dict:
-        res = self.pool.stop(drain_seconds)
-        return res
+        return self.pool.stop(drain_seconds)
 
     def health(self) -> dict:
         h = self.db.health()
@@ -146,5 +166,5 @@ class Platform:
         return h
 
 
-__all__ = ["Platform", "Database", "JobQueue", "WorkerPool", "Access", "DatasetRegistry", "Reviews",
-           "DEFAULT_PROJECT"]
+__all__ = ["Platform", "open_server", "server_storages", "Database", "JobQueue", "WorkerPool", "Access",
+           "DatasetRegistry", "Reviews", "DEFAULT_PROJECT"]

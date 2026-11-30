@@ -253,7 +253,7 @@ def _server_files(tmp_path, db_url, n_cases=12, lease=2.0):
 
 def _worker(tmp_path, env):
     return subprocess.Popen([sys.executable, "-m", "evalkit", "worker", "--config", str(tmp_path / "server.yaml")],
-                            cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                            cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
 def _env(tmp_path, delay):

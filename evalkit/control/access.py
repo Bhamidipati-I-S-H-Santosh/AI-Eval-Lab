@@ -53,6 +53,8 @@ def project_perms(role: str | None) -> set[str]:
 
 
 class Access:
+    key_policy = None      # evalkit.server.auth.KeyPolicy, set by the server
+
     def __init__(self, db: Database, default_project: str = DEFAULT_PROJECT):
         self.db, self.default = db, default_project
         self.ensure_project(default_project, "Default", "Runs and datasets not assigned to another project",
@@ -193,6 +195,14 @@ class Access:
             raise AccessDeniedError("you cannot create a key with a higher role than your own")
         if not name or len(name) > 100:
             raise ValueError("key name required (max 100 characters)")
+        pol = self.key_policy
+        if expires_days is not None and (not isinstance(expires_days, (int, float)) or expires_days <= 0):
+            raise ValueError("expires_days must be a positive number")
+        if pol is not None:
+            if pol.require_expiry and not expires_days:
+                raise ValueError("key policy requires an expiry: set expires_days")
+            if pol.max_days and expires_days and expires_days > float(pol.max_days):
+                raise ValueError(f"key policy allows at most {pol.max_days} days")
         plain = KEY_PREFIX + pysecrets.token_urlsafe(32)
         kid = uuid.uuid4().hex[:12]
         now = time.time()

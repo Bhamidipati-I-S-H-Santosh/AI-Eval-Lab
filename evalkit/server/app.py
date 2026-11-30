@@ -13,6 +13,8 @@ server.yaml:
   session_secret: ${secret:evalkit-session-key}   # signs dashboard sessions
   public_url: https://evalkit.corp.example        # for the OIDC redirect URI
   max_upload_mb: 20
+  logging / metrics / rate_limit: see evalkit/server/observability.py
+  retention: see evalkit/control/ops.py
 
 Every endpoint except /healthz and /readyz requires authentication; every
 state-changing call is written to the audit log with the caller's identity.
@@ -23,6 +25,7 @@ placed in configs_dir.
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -66,25 +69,26 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
     from starlette.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
     from starlette.routing import Route
 
-    from ..control import DEFAULT_PROJECT, Platform
+    from ..control import DEFAULT_PROJECT, Platform, server_storages
     from ..control.access import ROLES, project_perms
     from ..plugins import REGISTRY
-    from ..storage import build_storage
-    from ..storage.local import LocalStorage
 
     cfg = cfg or {}
     from ..secrets import resolve_config
     cfg = resolve_config(cfg)
     authn = Authenticator(cfg.get("auth"))
-    storage = build_storage(cfg.get("storage"), default_root=cfg.get("output_dir", "results/evalkit"))
-    local_root = (cfg.get("storage") or {}).get("root") if (cfg.get("storage") or {}).get("type", "local") == "local" \
-        else cfg.get("output_dir", "results/evalkit")
-    local = storage if isinstance(storage, LocalStorage) else LocalStorage(root=local_root or "results/evalkit")
+    storage, local = server_storages(cfg)
     configs_dir = Path(cfg.get("configs_dir", "configs"))
     datasets_dir = Path(cfg.get("datasets_dir", "datasets"))
     max_upload = int(cfg.get("max_upload_mb", 20)) * 1024 * 1024
     plat = Platform(cfg, local.root, configs_dir, storage_cfg=cfg.get("storage"))
     authn.key_lookup = plat.access.lookup_key
+    plat.access.key_policy = authn.policy
+    shared = storage is not local          # results also live in shared storage (several servers)
+    from .observability import RateLimiter, RequestContext, new_metrics, platform_gauges
+    metrics = new_metrics()
+    limiter = RateLimiter(cfg.get("rate_limit"))
+    metrics_token = str((cfg.get("metrics") or {}).get("token") or "")
     review_cfg = cfg.get("review") or {}
     public_url = (cfg.get("public_url") or "").rstrip("/")
     session_secret = cfg.get("session_secret") or ""
@@ -101,17 +105,37 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         """perm: a platform permission (audit, ingest, admin) or None (any signed-in caller;
         the handler then checks the project permission it needs)."""
         def deco(fn):
+            @functools.wraps(fn)
             async def handler(request: Request):
+                client = (request.client.host if request.client else "") or ""
                 try:
                     p = who(request)
-                    if perm:
-                        p.require(perm)
                 except AccessDeniedError as e:
-                    status = 401 if "required" in str(e) or "invalid" in str(e) or "unknown API key" in str(e) else 403
+                    status = e.status or 401
+                    if status == 401 and ("authorization" in request.headers or "x-api-key" in request.headers):
+                        metrics.inc("evalkit_auth_failures_total")
+                        if limiter.auth_failed(client):
+                            metrics.inc("evalkit_http_rejected_total", {"reason": "lockout_started"})
                     return JSONResponse({"error": str(e)}, status_code=status)
+                request.scope.setdefault("state", {})["actor"] = f"{p.name} ({p.via})"
+                ok, retry, remaining = limiter.allow(f"{p.via}:{p.name}", ingest=(perm == "ingest"))
+                if not ok:
+                    metrics.inc("evalkit_http_rejected_total", {"reason": "rate_limited"})
+                    return JSONResponse({"error": "rate limit exceeded; slow down"}, status_code=429,
+                                        headers={"retry-after": str(int(retry) + 1)})
+                if perm:
+                    try:
+                        p.require(perm)
+                    except AccessDeniedError as e:
+                        return JSONResponse({"error": str(e)}, status_code=e.status or 403)
                 token = audit.set_actor(f"{p.name} ({p.via})")
                 try:
-                    return await fn(request, p)
+                    resp = await fn(request, p)
+                    if p.expires_at and p.expires_at - time.time() < authn.policy.warn_days * 86400:
+                        resp.headers["x-api-key-expires"] = time.strftime("%Y-%m-%d", time.gmtime(p.expires_at))
+                    if remaining >= 0:
+                        resp.headers["x-ratelimit-remaining"] = str(remaining)
+                    return resp
                 except AccessDeniedError as e:
                     return JSONResponse({"error": str(e)}, status_code=e.status or 403)
                 except ConflictError as e:
@@ -156,7 +180,29 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         return rec
 
     def read_any(key: str) -> str | None:
-        return local.read_text(key) or storage.read_text(key)
+        """Shared storage first: with several servers, another one may have updated the run."""
+        if shared:
+            return storage.read_text(key) or local.read_text(key)
+        return local.read_text(key)
+
+    def run_rows(rid: str) -> list[dict]:
+        rows = storage.read_records(rid) if shared else []
+        return rows or _lines(local.read_text(f"{rid}/results.jsonl"))
+
+    def cached_run_dir(rid: str) -> Path | None:
+        """A local folder with the run's report and scores, fetched from shared storage
+        when this server never ran it (for comparisons)."""
+        if not shared:
+            d = local.root / rid
+            return d if (d / "report.json").is_file() else None
+        rep = read_any(f"{rid}/report.json")
+        if rep is None:
+            return None
+        d = local.root / "_cache" / rid
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "report.json").write_text(rep, encoding="utf-8")
+        (d / "scores.jsonl").write_text(read_any(f"{rid}/scores.jsonl") or "", encoding="utf-8")
+        return d
 
     def run_meta(rid: str, rec: dict | None = None) -> dict:
         text = read_any(f"{rid}/meta.json")
@@ -216,8 +262,27 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         except Exception as e:
             db, db_ok = {"ok": False, "error": f"{type(e).__name__}: {e}"[:300]}, False
         ok = st.ok and db_ok
-        return JSONResponse({"status": "ready" if ok else "not-ready", "storage": st.to_dict(), "database": db},
+        keys = authn.key_report()
+        warn = [k["name"] for k in keys if k["status"] in ("expired", "expiring soon")]
+        return JSONResponse({"status": "ready" if ok else "not-ready", "storage": st.to_dict(), "database": db,
+                             "api_keys": {"configured": len(keys), "expired_or_expiring": warn}},
                             status_code=200 if ok else 503)
+
+    async def metrics_endpoint(request):
+        """Prometheus scrape: bearer token (metrics.token) or a signed-in platform admin."""
+        authz = request.headers.get("authorization", "")
+        if metrics_token:
+            import hmac
+            if not (authz.lower().startswith("bearer ") and hmac.compare_digest(authz[7:], metrics_token)):
+                return PlainTextResponse("unauthorized\n", status_code=401)
+        else:
+            try:
+                who(request).require("admin")
+            except AccessDeniedError as e:
+                return PlainTextResponse(str(e) + "\n", status_code=e.status or 403)
+        import asyncio
+        gauges = await asyncio.get_running_loop().run_in_executor(None, platform_gauges, plat, authn)
+        return PlainTextResponse(metrics.render(gauges), media_type="text/plain; version=0.0.4")
 
     # ---------- runs ----------
     @guarded()
@@ -248,7 +313,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
             return JSONResponse({"error": "run not found"}, status_code=404)
         meta = run_meta(rid, rec)
         res = local.root / rid / "results.jsonl"
-        if res.is_file():
+        if res.is_file() and not shared:
             keys = set()
             for line in res.read_text(encoding="utf-8").splitlines():
                 try:
@@ -258,7 +323,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
                     continue          # a line still being written
             done = len(keys)
         else:
-            done = len(storage.list(f"{rid}/records/"))
+            done = len({(r.get("case_id"), r.get("repeat")) for r in run_rows(rid)})
         meta["progress"] = {"done": done, "planned": meta.get("planned")}
         if rec.get("job_id"):
             j = plat.queue.get(rec["job_id"])
@@ -293,8 +358,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
     def load_case_rows(rid: str) -> tuple[dict, dict, dict]:
         cases = {c["id"]: c for c in _lines(read_any(f"{rid}/cases.jsonl"))}
         scores = {(r["case_id"], r["repeat"]): r["scores"] for r in _lines(read_any(f"{rid}/scores.jsonl"))}
-        rows = _lines(local.read_text(f"{rid}/results.jsonl")) or [json.loads(t) for k in storage.list(f"{rid}/records/")
-                                                                   if (t := storage.read_text(k))]
+        rows = run_rows(rid)
         latest = {}
         for r in rows:
             latest[(r["case_id"], r["repeat"])] = r
@@ -354,14 +418,17 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
     async def compare_api(request, p):
         a = safe_name(request.query_params.get("a", ""), "run")
         b = safe_name(request.query_params.get("b", ""), "run")
+        dirs = []
         for rid in (a, b):
             run_access(p, rid)
-            if not (local.root / rid / "report.json").is_file():
-                return JSONResponse({"error": f"run '{rid}' has no local report"}, status_code=404)
+            d = cached_run_dir(rid)
+            if d is None:
+                return JSONResponse({"error": f"run '{rid}' has no report yet"}, status_code=404)
+            dirs.append(d)
         from ..runner import compare_runs
         alpha = float(request.query_params.get("alpha", 0.05))
         return JSONResponse({"a": run_meta(a), "b": run_meta(b), "alpha": alpha,
-                             "metrics": compare_runs(str(local.root / a), str(local.root / b), alpha)})
+                             "metrics": compare_runs(str(dirs[0]), str(dirs[1]), alpha)})
 
     @guarded()
     async def start_run(request, p):
@@ -504,6 +571,14 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         if "archived" in b:
             plat.access.archive_project(pid, bool(b["archived"]))
         return JSONResponse(plat.access.get_project(pid))
+
+    @guarded("admin")
+    async def delete_project_api(request, p):
+        pid = safe_name(request.path_params["project"], "project")
+        from ..control.ops import delete_project
+        counts = delete_project(plat, storage, local, pid, request.query_params.get("confirm", ""),
+                                log=lambda *a: None)
+        return JSONResponse({"deleted": pid, **counts})
 
     @guarded()
     async def set_member(request, p):
@@ -669,7 +744,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
             cases = load_cases(tmp)            # validates JSON, required fields, duplicate ids
         except Exception as e:
             tmp.unlink(missing_ok=True)
-            raise ValueError(f"invalid dataset: {e}")
+            raise ValueError(f"invalid dataset: {e}") from e
         # also versioned in the registry (default project), with the leakage check
         reg = None
         if _NAME.match(name.lower()) and name == name.lower():
@@ -858,6 +933,8 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         Route("/api/v1/projects", list_projects, methods=["GET"]),
         Route("/api/v1/projects", create_project, methods=["POST"]),
         Route(P, get_project, methods=["GET"]), Route(P, patch_project, methods=["PATCH"]),
+        Route(P, delete_project_api, methods=["DELETE"]),
+        Route("/metrics", metrics_endpoint),
         Route(P + "/members", set_member, methods=["PUT", "POST"]),
         Route(P + "/members", remove_member, methods=["DELETE"]),
         Route(P + "/keys", list_keys, methods=["GET"]), Route(P + "/keys", create_key, methods=["POST"]),
@@ -905,9 +982,15 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         import asyncio
         res = await asyncio.get_running_loop().run_in_executor(None, plat.shutdown)
         audit.emit("server.stopped", drained=len(res["drained"]), released=len(res["released"]))
+        if audit._db is plat.db:
+            audit.configure_db(None)
+        plat.db.close()                          # database connections of every thread
+        if storage is not local and hasattr(storage, "close"):
+            storage.close()
 
     secure_cookie = public_url.startswith("https://")
     app = Starlette(routes=routes, lifespan=lifespan, middleware=[
+        Middleware(RequestContext, metrics=metrics, limiter=limiter),
         Middleware(SecurityHeaders),
         Middleware(SessionMiddleware, secret_key=session_secret, https_only=secure_cookie,
                    same_site="lax", max_age=8 * 3600, session_cookie="evalkit_session"),
@@ -915,7 +998,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
     if start_workers:
         plat.start()
     app.state.platform, app.state.storage, app.state.local = plat, storage, local
-    app.state.jobs = plat.queue
+    app.state.metrics, app.state.limiter, app.state.authn = metrics, limiter, authn
     return app
 
 
@@ -925,9 +1008,12 @@ def serve(config_path: str | None, host: str = "127.0.0.1", port: int = 8080):
     mode = ((cfg.get("auth") or {}).get("mode") or "none")
     if mode == "none" and host not in ("127.0.0.1", "localhost", "::1"):
         raise ConfigError("auth.mode none is for local development only; refusing to listen on " + host)
+    from .observability import configure_logging
+    configure_logging(cfg.get("logging") or {"format": "text", "level": "info"})
     app = create_app(cfg)
     audit.emit("server.started", host=host, port=port, auth=mode)
     uvicorn.run(app, host=host, port=port, proxy_headers=True, forwarded_allow_ips="*", log_level="info",
+                access_log=False, log_config=None,
                 timeout_graceful_shutdown=int((cfg.get("workers") or {}).get("drain_seconds", 60)) + 10)
 
 
@@ -936,24 +1022,14 @@ def run_workers(config_path: str | None, slots: int | None = None) -> int:
     import signal
     import threading
 
-    from ..control import Platform
-    from ..storage import build_storage
-    from ..storage.local import LocalStorage
-    cfg = load_server_config(config_path)
-    from ..secrets import resolve_config
-    cfg = resolve_config(cfg)
-    if slots:
-        cfg.setdefault("workers", {})["slots"] = slots
-    st = cfg.get("storage") or {}
-    root = st.get("root") if st.get("type", "local") == "local" else cfg.get("output_dir", "results/evalkit")
-    local = LocalStorage(root=root or "results/evalkit")
-    if st and st.get("type", "local") != "local":
-        build_storage(st)              # fail fast on bad storage settings
-    plat = Platform(cfg, local.root, cfg.get("configs_dir", "configs"), storage_cfg=st or None)
+    from ..control import open_server
+    from .observability import configure_logging
+    plat, _, _, cfg = open_server(config_path, slots=slots)
+    configure_logging(cfg.get("logging") or {"format": "text", "level": "info"})
     plat.workers_enabled = True
     stop = threading.Event()
 
-    def on_signal(signum, frame):
+    def on_signal(_signum, _frame):
         stop.set()
     for s in (signal.SIGINT, getattr(signal, "SIGTERM", None), getattr(signal, "SIGBREAK", None)):
         if s is not None:
@@ -970,5 +1046,6 @@ def run_workers(config_path: str | None, slots: int | None = None) -> int:
     print("draining...", flush=True)
     res = plat.shutdown()
     audit.emit("worker.stopped", worker=plat.pool.id, drained=len(res["drained"]), released=len(res["released"]))
+    plat.db.close()
     print(f"stopped: {len(res['drained'])} job(s) finished, {len(res['released'])} handed back to the queue", flush=True)
     return 0

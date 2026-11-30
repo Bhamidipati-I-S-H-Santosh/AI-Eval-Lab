@@ -69,7 +69,6 @@ class PgVectorRetriever(RetrieverAdapter):
         self.emb_col = quote_ident(embedding_column, "embedding_column")
         self.meta_names = list(metadata_columns or [])
         self.meta_cols = [quote_ident(c, "metadata column") for c in self.meta_names]
-        self.source_name = source_column
         self.source_col = quote_ident(source_column, "source_column") if source_column else None
         self.filter_sql, self.filter_params = self._build_filter(filter)
 

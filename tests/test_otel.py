@@ -7,7 +7,6 @@ import json
 import pytest
 
 from evalkit.otel import load_traces, normalize_spans, parse_otlp
-from evalkit.otel.adapter import OtelReplayAgent
 from evalkit.plugins import REGISTRY
 
 

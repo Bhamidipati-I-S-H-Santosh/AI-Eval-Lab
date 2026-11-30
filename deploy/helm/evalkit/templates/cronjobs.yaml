@@ -1,6 +1,6 @@
-{{- range $job := list "monitor" "retention" }}
+{{- range $job := list "monitor" "retention" "backup" }}
 {{- $cfg := index $.Values $job }}
-{{- if and $cfg.enabled $cfg.config }}
+{{- if and $cfg.enabled (or (ne $job "monitor") $cfg.config) }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -28,8 +28,10 @@ spec:
               image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
               {{- if eq $job "monitor" }}
               args: ["monitor", "/etc/evalkit/configs/{{ $cfg.config }}"]
+              {{- else if eq $job "retention" }}
+              args: ["retention", "--config", "/etc/evalkit/server.yaml"]
               {{- else }}
-              args: ["purge", "/etc/evalkit/configs/{{ $cfg.config }}", "--older-than-days", "{{ $cfg.olderThanDays }}"]
+              args: ["backup", "--config", "/etc/evalkit/server.yaml", "--out", "{{ $cfg.path }}", "--keep", "{{ $cfg.keep }}"]
               {{- end }}
               {{- include "evalkit.envFrom" $ | nindent 14 }}
               {{- include "evalkit.mounts" $ | nindent 14 }}

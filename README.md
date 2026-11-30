@@ -44,6 +44,9 @@ New in 0.3.0 ([docs/enterprise.md](docs/enterprise.md)):
 - human review of judge decisions, with per-metric judge-to-human agreement
   (Cohen's kappa, bias, reliability) and a calibration export;
 - a load-test harness with published results ([docs/benchmarks.md](docs/benchmarks.md));
+- operations: Prometheus metrics, JSON logs with request ids, rate limits and
+  sign-in lockout, API-key expiry and rotation, verified backup and restore,
+  retention and project deletion ([docs/operations.md](docs/operations.md));
 - SBOMs, dependency / image / secret scanning, signed images and a SOC 2
   readiness mapping ([docs/supply-chain.md](docs/supply-chain.md),
   [docs/compliance.md](docs/compliance.md)).

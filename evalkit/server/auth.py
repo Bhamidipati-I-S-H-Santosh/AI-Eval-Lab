@@ -13,8 +13,19 @@ server config:
       role_map: {EvalAdmins: admin, EvalRunners: runner}         # IdP role/group -> evalkit role
       default_role: viewer                                       # signed-in users without a mapped role
     api_keys:                                                    # for CI jobs and OTLP exporters
-      "${secret:evalkit-ci-key}": {name: ci, roles: [runner]}
-      "${secret:otel-ingest-key}": {name: otel-collector, roles: [ingest]}
+      "${secret:evalkit-ci-key}": {name: ci, roles: [runner], expires: 2027-06-30}
+      "sha256:9f86d0...":         {name: otel-collector, roles: [ingest], expires: 2027-03-31}
+    key_policy:                  # applies to the keys above and to project API keys
+      require_expiry: true       # refuse keys without an expiry date
+      max_days: 365              # refuse keys valid for longer than this
+      warn_days: 14              # warn (logs, /readyz, X-API-Key-Expires header) before expiry
+
+A key can be given in clear (from a secret reference) or as "sha256:<hex>" of
+the key, so the plaintext never has to be stored anywhere evalkit reads.
+Rotation: add the new key alongside the old one (both valid), switch the
+client to the new key, then remove the old entry. `evalkit keygen --api-key`
+prints a new random key and its sha256 form; `evalkit keys list` shows every
+configured key's name, roles and expiry (never the key).
 
 Roles: viewer (read), runner (read + start runs + datasets), ingest (send
 traces only), admin (everything, incl. deleting runs and reading the audit log).
@@ -24,9 +35,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
+import re
 import secrets as pysecrets
 import time
 from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
 from urllib.parse import urlencode
 
 from ..errors import AccessDeniedError, ConfigError
@@ -46,6 +60,7 @@ class Principal:
     via: str = "anonymous"
     groups: set[str] = field(default_factory=set)     # IdP groups (project membership by group)
     scope: dict | None = None                          # project API key: {project: role}
+    expires_at: float | None = None                    # API keys: epoch seconds, None = no expiry
 
     def can(self, perm: str) -> bool:
         return any(perm in PERMISSIONS.get(r, set()) for r in self.roles)
@@ -99,7 +114,7 @@ class OidcVerifier:
             for k in self._keys(refresh).get("keys", []):
                 if kid is None or k.get("kid") == kid:
                     return self._jwt.PyJWK(k).key
-        raise AccessDeniedError("token signed with an unknown key")
+        raise AccessDeniedError("token signed with an unknown key", status=401)
 
     def verify(self, token: str, audience=None) -> dict:
         try:
@@ -109,7 +124,7 @@ class OidcVerifier:
         except AccessDeniedError:
             raise
         except Exception as e:
-            raise AccessDeniedError(f"invalid token: {type(e).__name__}: {e}") from e
+            raise AccessDeniedError(f"invalid token: {type(e).__name__}: {e}", status=401) from e
 
     def principal(self, claims: dict, via: str) -> Principal:
         raw = claims.get(self.roles_claim) or []
@@ -154,6 +169,58 @@ class OidcVerifier:
         return self.principal(claims, via="oidc-session")
 
 
+_SHA = re.compile(r"^sha256:([0-9a-fA-F]{64})$")
+log = logging.getLogger("evalkit.auth")
+
+
+def parse_expiry(v) -> float | None:
+    """'2027-06-30', a date, an ISO date-time or epoch seconds -> epoch seconds (dates: end of day UTC)."""
+    if v in (None, ""):
+        return None
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).timestamp()
+    if isinstance(v, date):
+        return datetime(v.year, v.month, v.day, 23, 59, 59, tzinfo=timezone.utc).timestamp()
+    s = str(v).strip()
+    try:
+        if len(s) == 10:
+            d = date.fromisoformat(s)
+            return datetime(d.year, d.month, d.day, 23, 59, 59, tzinfo=timezone.utc).timestamp()
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError as e:
+        raise ConfigError(f"invalid key expiry {v!r}: use YYYY-MM-DD or an ISO date-time") from e
+
+
+def _day(ts: float | None) -> str | None:
+    return None if ts is None else datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d")
+
+
+def new_api_key() -> tuple[str, str]:
+    """(key, 'sha256:<hex>') for server.yaml."""
+    k = "ek_" + pysecrets.token_urlsafe(32)
+    return k, "sha256:" + hashlib.sha256(k.encode()).hexdigest()
+
+
+@dataclass
+class KeyPolicy:
+    require_expiry: bool = False
+    max_days: float | None = None
+    warn_days: float = 14.0
+
+    def check(self, name: str, expires_at: float | None, now: float | None = None) -> None:
+        now = now or time.time()
+        if expires_at is None:
+            if self.require_expiry:
+                raise ConfigError(f"API key '{name}' has no expiry, but key_policy.require_expiry is on "
+                                  "(add expires: YYYY-MM-DD)")
+            return
+        if self.max_days and expires_at - now > float(self.max_days) * 86400 + 86400:
+            raise ConfigError(f"API key '{name}' is valid for more than key_policy.max_days ({self.max_days}) days")
+
+
 class Authenticator:
     key_lookup = None      # set by the server: project API keys stored in the database
 
@@ -166,31 +233,70 @@ class Authenticator:
         self.oidc = OidcVerifier(**cfg["oidc"]) if self.mode == "oidc" else None
         if self.mode == "oidc" and not cfg.get("oidc", {}).get("issuer"):
             raise ConfigError("auth.oidc.issuer is required")
+        kp = cfg.get("key_policy") or {}
+        self.policy = KeyPolicy(bool(kp.get("require_expiry", False)), kp.get("max_days"),
+                                float(kp.get("warn_days", 14)))
         self.api_keys = {}
         for key, v in (cfg.get("api_keys") or {}).items():
-            if not key or len(key) < 16:
-                raise ConfigError("API keys must be at least 16 characters (use a secret reference)")
+            key = str(key or "")
+            m = _SHA.match(key)
+            if not m and len(key) < 16:
+                raise ConfigError("API keys must be at least 16 characters (use a secret reference or sha256:<hex>)")
             v = v or {}
-            self.api_keys[hashlib.sha256(key.encode()).hexdigest()] = Principal(
-                v.get("name", "api-key"), set(v.get("roles", ["viewer"])), "api_key")
+            name = v.get("name", "api-key")
+            exp = parse_expiry(v.get("expires"))
+            if exp is not None and exp < time.time():
+                log.warning("API key '%s' expired on %s and is rejected", name, _day(exp))
+            else:
+                self.policy.check(name, exp)
+            h = m.group(1).lower() if m else hashlib.sha256(key.encode()).hexdigest()
+            self.api_keys[h] = Principal(name, set(v.get("roles", ["viewer"])), "api_key", expires_at=exp)
+        for k in self.expiring_soon():
+            log.warning("API key '%s' expires on %s: rotate it", k["name"], k["expires"])
+
+    def key_report(self) -> list[dict]:
+        """Every configured key: name, roles, expiry, status. Never the key or its hash."""
+        now = time.time()
+        out = []
+        for p in self.api_keys.values():
+            if p.expires_at is None:
+                st = "no expiry"
+            elif p.expires_at < now:
+                st = "expired"
+            elif p.expires_at - now < self.policy.warn_days * 86400:
+                st = "expiring soon"
+            else:
+                st = "valid"
+            out.append({"name": p.name, "roles": sorted(p.roles), "expires": _day(p.expires_at), "status": st})
+        return sorted(out, key=lambda r: r["name"])
+
+    def expiring_soon(self) -> list[dict]:
+        return [k for k in self.key_report() if k["status"] == "expiring soon"]
+
+    def _static(self, key: str):
+        p = self.api_keys.get(hashlib.sha256(key.encode()).hexdigest())
+        if p and p.expires_at is not None and p.expires_at < time.time():
+            raise AccessDeniedError(f"API key '{p.name}' expired on {_day(p.expires_at)}; rotate it", status=401)
+        return p
 
     def authenticate(self, headers: dict, session: dict | None) -> Principal:
         authz = headers.get("authorization", "")
         key = headers.get("x-api-key") or (authz[7:] if authz.lower().startswith("bearer ") and self.mode != "oidc" else "")
         if key:
-            p = self.api_keys.get(hashlib.sha256(key.encode()).hexdigest())
+            p = self._static(key)
             if p:
                 return p
             p = self.key_lookup(key) if self.key_lookup else None
             if p:
                 return p
-            raise AccessDeniedError("unknown API key")
+            raise AccessDeniedError("unknown API key", status=401)
         if self.mode == "none":
             return Principal("local-dev", {"admin"}, "none")
         if self.mode == "oidc" and authz.lower().startswith("bearer "):
             token = authz[7:]
-            if hashlib.sha256(token.encode()).hexdigest() in self.api_keys:
-                return self.api_keys[hashlib.sha256(token.encode()).hexdigest()]
+            p = self._static(token)
+            if p:
+                return p
             p = self.key_lookup(token) if self.key_lookup else None
             if p:
                 return p
@@ -198,4 +304,4 @@ class Authenticator:
         if session and session.get("user") and session.get("exp", 0) > time.time():
             return Principal(session["user"], set(session.get("roles", [])), "oidc-session",
                              groups=set(session.get("groups", [])))
-        raise AccessDeniedError("authentication required")
+        raise AccessDeniedError("authentication required", status=401)

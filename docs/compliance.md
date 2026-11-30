@@ -73,7 +73,7 @@ Related pages: [security.md](security.md) (how to configure the controls),
 | C1.1 | Audit log never holds content | Content-like keys are stripped before an event is written. | `evalkit/audit.py` (`_FORBIDDEN`) | 8.15 |
 | C1.1 | Storage isolation | Local storage rejects keys that escape the storage root; document tools block path traversal. | `evalkit/storage/local.py`; `test_local_storage_survives_torn_write_and_blocks_escape`, `test_read_document_blocks_path_traversal` | 8.3 |
 | C1.1 | Detect confidential-data leaks by the evaluated agent | Identity-aware testing runs the same questions as different users against ACLs (static, SharePoint, Google Drive, Confluence) and fails on leaked documents. | `evalkit/identity.py`; [identity-testing.md](identity-testing.md); `tests/test_identity.py` | 8.12 |
-| C1.2 | Dispose of confidential data | `evalkit purge CONFIG --older-than-days N` deletes runs from local and mirrored storage (audit-logged `runs.purged`); the Helm chart schedules it daily (default 90 days); admins can delete a single run via `DELETE /api/v1/runs/{id}` (audit-logged). | `evalkit/runner.py` (`purge`); `deploy/helm/evalkit/templates/cronjobs.yaml`, `values.yaml` (`retention`); `test_rbac_and_full_run_lifecycle` (delete + RBAC + audit). The `purge` command itself has no automated test yet. | 8.10 |
+| C1.2 | Dispose of confidential data | Server retention policy (`evalkit retention`, scheduled daily by the Helm chart; default 90 days, per-project overrides), project deletion, and `evalkit purge CONFIG --older-than-days N` for CLI-only setups (all audit-logged); admins can delete a single run via `DELETE /api/v1/runs/{id}`. | `evalkit/control/ops.py` (`apply_retention`, `delete_project`), `evalkit/runner.py` (`purge`); `deploy/helm/evalkit/templates/cronjobs.yaml`; `test_retention_policy_and_dry_run`, `test_delete_project_through_the_api`, `test_legacy_purge_deletes_only_old_runs`, `test_rbac_and_full_run_lifecycle` | 8.10 |
 
 ### Privacy (where relevant)
 
@@ -111,18 +111,18 @@ Stated plainly so they can be risk-accepted or fixed:
   WORM storage or a SIEM.
 - **No HSTS header** is set by the app, and the CSP allows `'unsafe-inline'`
   scripts/styles for the bundled dashboard. Set HSTS at the ingress.
-- **No built-in rate limiting or lockout** on the API. API keys are long random
-  secrets, but put rate limiting at the ingress.
-- **API keys in `server.yaml` do not expire**; rotation is manual. Project API
-  keys (0.3.0) can expire and be revoked.
+- **Rate limits are per server process** (0.3.0 adds per-caller limits and a
+  lockout after repeated failed sign-ins). With several replicas, the effective
+  cluster limit is replicas × the setting; keep a global limit at the ingress.
+- **Key expiry is opt-in**: `auth.key_policy.require_expiry` must be switched on
+  to refuse keys without an expiry date (the Helm chart ships it off so that
+  existing deployments keep working).
 - **PII detection is pattern-based**: a safety net, not a guarantee.
 - Cloud secrets managers, cloud storage and several IdP-facing integrations are
   **mock-tested**, not yet run live ([verification-status.md](verification-status.md)).
 - The container build, Trivy, gitleaks, signing, provenance and admission
   policies are **verified only by CI** on the first push / first `v*` tag; they
   were not run on the machine where this page was written.
-- `evalkit purge` has no dedicated automated test (deletion and its RBAC/audit
-  path are tested through the API).
 
 ## Controls added in 0.3.0
 
@@ -142,6 +142,12 @@ Details: [enterprise.md](enterprise.md). Each row is covered by
 | A1.2, CC7.4 | Resilient processing | Durable job queue with leases, fencing tokens, failover to another worker, abandonment after max attempts, graceful drain on shutdown, cancel; Helm worker Deployment with PodDisruptionBudget. | `evalkit/control/jobs.py`, `worker.py`; `test_lease_expiry_failover_and_fencing`, `test_killed_worker_job_is_resumed_without_losing_progress` (hard kill of a worker process), `test_worker_pool_graceful_shutdown_hands_job_back`; [benchmarks.md](benchmarks.md) | 8.14 |
 | A1.1 | Capacity evidence | Repeatable load test (`evalkit bench`, `scripts/bench_suite.py`) with published environment, configuration and results. | `evalkit/bench.py`; [benchmarks.md](benchmarks.md) | 8.6 |
 
-Still open after 0.3.0: rate limiting at the API (use the ingress), HSTS at the
-ingress, semantic (paraphrase) leakage detection, and live runs of the
+| CC6.1, CC6.6 | Abuse protection | Per-caller request limits (token bucket) and lockout of a client address after repeated failed sign-ins; HTTP 429 with Retry-After. | `evalkit/server/observability.py` (`RateLimiter`); `test_rate_limit_per_caller_and_lockout_after_failed_sign_ins` | 8.5, 8.20 |
+| CC6.1, CC6.2 | Credential lifetime | Expiry dates for configured API keys (expired keys answer 401), keys stored only as SHA-256 if desired, key policy (require expiry, maximum lifetime) applied to configured and project keys, warnings before expiry (logs, `/readyz`, `X-API-Key-Expires`, metrics), `evalkit keygen --api-key`, `evalkit keys list`. | `evalkit/server/auth.py` (`KeyPolicy`); `test_api_key_expiry_hashed_keys_and_policy`, `test_project_keys_follow_the_key_policy` | 5.17, 8.5 |
+| CC7.2 | Platform monitoring | Prometheus `/metrics` (HTTP traffic and latency, job queue, worker fleet, database health, expiring keys), JSON logs, request ids joining access logs to audit events. | `evalkit/server/observability.py`; `test_metrics_endpoint_request_ids_and_json_logs` | 8.15, 8.16 |
+| A1.2, A1.3 | Backup and recovery | Engine-independent backup of the control plane and results with a SHA-256 manifest; verification; restore into an empty system (also SQLite to PostgreSQL), re-checking the audit chain. | `evalkit/control/ops.py`; `test_backup_verify_and_restore_into_an_empty_system`, `test_sqlite_backup_restores_into_postgres` | 8.13 |
+| C1.2, P4.2 | Retention and disposal | Retention policy for runs (per-project overrides, blind runs kept) and job records; deletion of a whole project's data on request, audited. | `apply_retention`, `delete_project`; `test_retention_policy_and_dry_run`, `test_delete_project_through_the_api`, `test_legacy_purge_deletes_only_old_runs` | 8.10 |
+
+Still open: HSTS at the ingress, a cluster-wide (not per-process) rate limit at
+the ingress, semantic (paraphrase) leakage detection, and live runs of the
 mock-tested cloud integrations.

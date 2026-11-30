@@ -33,7 +33,15 @@ Security and operations
   python -m evalkit export-attacks --token T --out DIR   attack docs for a staging DB
   python -m evalkit purge CONFIG --older-than-days 30 [--dry-run]   retention
   python -m evalkit audit-verify [PATH] [--db URL]  check the audit log's hash chain (file or database)
-  python -m evalkit keygen                          new key for encrypted judge caches
+  python -m evalkit keygen [--api-key]             new judge-cache key, or a new API key + its sha256 form
+  python -m evalkit keys list --config server.yaml  configured API keys: name, roles, expiry (never the key)
+
+Backup, recovery and retention
+  python -m evalkit backup --config server.yaml --out DIR [--keep 7]    database + results, with SHA-256 manifest
+  python -m evalkit backup-verify BACKUP_DIR                            re-check every file of a backup
+  python -m evalkit restore --config server.yaml --from BACKUP_DIR [--force]
+  python -m evalkit retention --config server.yaml [--dry-run]          apply the retention policy
+  python -m evalkit delete-project ID --config server.yaml --confirm ID remove a project and all its data
 """
 from __future__ import annotations
 
@@ -50,7 +58,7 @@ def _shard(text: str | None):
     try:
         k, n = (int(x) for x in text.split("/"))
     except ValueError:
-        raise argparse.ArgumentTypeError("--shard must look like 0/4")
+        raise argparse.ArgumentTypeError("--shard must look like 0/4") from None
     if not (0 <= k < n):
         raise argparse.ArgumentTypeError("--shard i/N needs 0 <= i < N")
     return k, n
@@ -122,7 +130,17 @@ def main(argv=None) -> int:
                     help="burst: submit all jobs at once (peak); steady: one every --gap seconds (sustained)")
     bn.add_argument("--gap", type=float, default=5.0); bn.add_argument("--agents", type=int, default=0, help="mock agent processes (default: one per job, max 8)")
     bn.add_argument("--lease", type=float, default=10.0); bn.add_argument("--label", default="")
-    sub.add_parser("keygen")
+    kg = sub.add_parser("keygen"); kg.add_argument("--api-key", action="store_true")
+    ks = sub.add_parser("keys"); ks_sub = ks.add_subparsers(dest="keys_cmd", required=True)
+    ksl = ks_sub.add_parser("list"); ksl.add_argument("--config")
+    bk = sub.add_parser("backup"); bk.add_argument("--config"); bk.add_argument("--out", required=True)
+    bk.add_argument("--keep", type=int, help="keep only the newest N backups in --out")
+    bv = sub.add_parser("backup-verify"); bv.add_argument("path")
+    rs2 = sub.add_parser("restore"); rs2.add_argument("--config"); rs2.add_argument("--from", dest="src", required=True)
+    rs2.add_argument("--force", action="store_true", help="replace existing data in the target")
+    rt = sub.add_parser("retention"); rt.add_argument("--config"); rt.add_argument("--dry-run", action="store_true")
+    dp = sub.add_parser("delete-project"); dp.add_argument("project"); dp.add_argument("--config")
+    dp.add_argument("--confirm", required=True, help="repeat the project id to confirm")
     sv = sub.add_parser("serve"); sv.add_argument("--config"); sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8080)
     mo = sub.add_parser("monitor"); mo.add_argument("config"); mo.add_argument("--window-hours", type=float)
@@ -304,6 +322,47 @@ def _dispatch(a, runner) -> int:
         print("Add expected answers to turn them into a golden set, or evaluate as recorded with "
               "system: {type: otel_replay, traces: ...}")
         return 0
+
+    if a.cmd == "keygen" and getattr(a, "api_key", False):
+        from .server.auth import new_api_key
+        key, hashed = new_api_key()
+        print(f"API key (give it to the client, store it in your secret manager): {key}")
+        print(f"server.yaml entry (no plaintext needed):  \"{hashed}\": {{name: NAME, roles: [runner], expires: YYYY-MM-DD}}")
+        return 0
+
+    if a.cmd == "keys":
+        from .server.app import load_server_config
+        from .server.auth import Authenticator
+        cfg = load_server_config(a.config)
+        rows = Authenticator(cfg.get("auth")).key_report()
+        for r in rows:
+            print(f"{r['name']:<28} {','.join(r['roles']):<18} {r['expires'] or '-':<12} {r['status']}")
+        if not rows:
+            print("no API keys configured")
+        return 1 if any(r["status"] == "expired" for r in rows) else 0
+
+    if a.cmd in ("backup", "restore", "retention", "delete-project"):
+        from .control import ops, open_server
+        plat, storage, local, cfg = open_server(a.config)
+        try:
+            if a.cmd == "backup":
+                ops.backup(plat.db, storage, a.out, keep=a.keep)
+            elif a.cmd == "restore":
+                ops.restore(plat.db, storage, a.src, force=a.force)
+            elif a.cmd == "retention":
+                ops.apply_retention(plat, storage, local, cfg.get("retention"), dry_run=a.dry_run)
+            else:
+                ops.delete_project(plat, storage, local, a.project, a.confirm)
+        except (KeyError, ValueError) as e:
+            print(f"error: {e.args[0] if e.args else e}", file=sys.stderr)
+            return 2
+        return 0
+
+    if a.cmd == "backup-verify":
+        from .control.ops import verify_backup
+        ok, problems = verify_backup(a.path)
+        print("OK: backup intact" if ok else "DAMAGED:\n  " + "\n  ".join(problems))
+        return 0 if ok else 1
 
     if a.cmd == "keygen":
         from cryptography.fernet import Fernet

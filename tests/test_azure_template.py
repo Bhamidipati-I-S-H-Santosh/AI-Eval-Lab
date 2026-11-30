@@ -3,6 +3,7 @@ and say exactly what is missing before anything is configured."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -57,20 +58,21 @@ def test_configured_template_keeps_data_inside_azure(unset):
 
 
 def test_every_documented_setting_is_in_env_example():
-    text = open(".env.example", encoding="utf-8").read()
-    yaml_text = open(AGENT, encoding="utf-8").read() + open(KB, encoding="utf-8").read()
+    text = Path(".env.example").read_text(encoding="utf-8")
+    yaml_text = Path(AGENT).read_text(encoding="utf-8") + Path(KB).read_text(encoding="utf-8")
     import re
     used = set(re.findall(r"\$\{([A-Z][A-Z0-9_]*)", yaml_text))
     assert used and all(f"{v}=" in text for v in used), sorted(v for v in used if f"{v}=" not in text)
 
 
 def test_example_cases_are_valid_but_refuse_to_run(tmp_path):
-    rows = [json.loads(line) for line in open("examples/azure/cases.example.jsonl", encoding="utf-8")]
+    rows = [json.loads(line) for line in Path("examples/azure/cases.example.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()]
     assert any(r.get("unanswerable") for r in rows) and any(r.get("expected_sources") for r in rows)
     with pytest.raises(ConfigError, match="placeholders"):
         runner.build_cases({"dataset": {"path": "examples/azure/cases.example.jsonl"}}, None, None)
     missing = tmp_path / "cases.jsonl"
-    (tmp_path / "cases.example.jsonl").write_text(open("examples/azure/cases.example.jsonl", encoding="utf-8").read(),
+    (tmp_path / "cases.example.jsonl").write_text(Path("examples/azure/cases.example.jsonl").read_text(encoding="utf-8"),
                                                   encoding="utf-8")
     with pytest.raises(ConfigError, match="cases.example.jsonl.*evalkit generate"):
         runner.build_cases({"dataset": {"path": str(missing)}, "_path": AGENT}, None, None)

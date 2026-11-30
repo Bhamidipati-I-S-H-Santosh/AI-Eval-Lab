@@ -44,7 +44,7 @@ def is_up(port: int = DEFAULT_PORT, timeout: float = 0.5) -> bool:
 
 def local_server_config(root: str, configs_dir: str = "examples", datasets_dir: str = "data") -> dict:
     return {"storage": {"type": "local", "root": str(root)}, "configs_dir": str(configs_dir),
-            "datasets_dir": str(datasets_dir), "auth": {"mode": "none"}, "max_parallel_runs": 1}
+            "datasets_dir": str(datasets_dir), "auth": {"mode": "none"}, "workers": {"slots": 1}}
 
 
 def _state_dir(root: str | Path) -> Path:

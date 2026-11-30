@@ -58,13 +58,24 @@ the same redaction.
 
 ## Retention and deletion
 
+With the server, set `retention:` in server.yaml and run (the Helm chart
+schedules it daily):
+
+```bash
+evalkit retention --config server.yaml --dry-run
+evalkit retention --config server.yaml
+evalkit delete-project ID --config server.yaml --confirm ID   # all data of one project
+```
+
+Without a server (CLI only):
+
 ```bash
 evalkit purge CONFIG --older-than-days 90 --dry-run
 evalkit purge CONFIG --older-than-days 90          # local + configured storage
 ```
 
-The Helm chart schedules this daily. Deleting a single run:
-`DELETE /api/v1/runs/{id}` (admin). Both are audit-logged.
+Deleting a single run: `DELETE /api/v1/runs/{id}` (admin). All of these are
+audit-logged. Details and backups: [operations.md](operations.md).
 
 ## Access control and audit
 

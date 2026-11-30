@@ -51,9 +51,12 @@ class Reviews:
             raise ValueError("metric required")
         if comment and len(comment) > 4000:
             raise ValueError("comment too long (max 4000 characters)")
-        prev = self.db.one("SELECT id FROM reviews WHERE project = %s AND run_id = %s AND case_id = %s AND "
-                           "repeat = %s AND metric = %s AND reviewer = %s ORDER BY created_at DESC LIMIT 1",
-                           (project, run_id, case_id, int(repeat), metric, reviewer))
+        same = self.db.query("SELECT id, supersedes FROM reviews WHERE project = %s AND run_id = %s AND case_id = %s "
+                             "AND repeat = %s AND metric = %s AND reviewer = %s",
+                             (project, run_id, case_id, int(repeat), metric, reviewer))
+        replaced = {r["supersedes"] for r in same if r["supersedes"]}
+        heads = [r for r in same if r["id"] not in replaced]       # the current verdict (end of the chain)
+        prev = heads[0] if heads else None
         rid = uuid.uuid4().hex[:16]
         self.db.execute(
             "INSERT INTO reviews (id, project, run_id, case_id, repeat, metric, judge_value, human_value, comment, "
@@ -79,9 +82,12 @@ class Reviews:
 
     def current(self, project: str, run_id: str | None = None) -> list[dict]:
         """Each reviewer's latest review per (run, case, repeat, metric)."""
-        rows = sorted(self.history(project, run_id, limit=1_000_000), key=lambda r: r["created_at"])
+        rows = self.history(project, run_id, limit=1_000_000)
+        # each new verdict names the one it replaces; that link, not the clock, decides
+        # which is current (two verdicts can share a timestamp)
+        replaced = {r["supersedes"] for r in rows if r.get("supersedes")}
         latest = {}
-        for r in rows:
+        for r in sorted((r for r in rows if r["id"] not in replaced), key=lambda r: r["created_at"]):
             latest[(r["run_id"], r["case_id"], r["repeat"], r["metric"], r["reviewer"])] = r
         return list(latest.values())
 

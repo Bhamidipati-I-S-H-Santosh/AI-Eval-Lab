@@ -40,6 +40,10 @@ serverConfig: |
   # control plane: jobs, projects, datasets, reviews, audit (PostgreSQL for >1 replica)
   database: {url: "${EVALKIT_DATABASE_URL:-sqlite:////data/runs/_platform/evalkit.db}"}
   workers: {enabled: true, slots: 2, lease_seconds: 60, drain_seconds: 60, max_attempts: 3}
+  logging: {format: json, level: info}
+  metrics: {token: "${EVALKIT_METRICS_TOKEN:-}"}      # Prometheus: Authorization: Bearer <token>
+  rate_limit: {requests_per_minute: 600, failed_auth: {max: 10, window_seconds: 300, lockout_seconds: 900}}
+  retention: {runs_days: 90, jobs_days: 30, keep_blind_runs: true}
   auth:
     mode: oidc
     oidc:
@@ -50,9 +54,11 @@ serverConfig: |
       roles_claim: roles
       role_map: {EvalAdmins: admin, EvalRunners: runner}
       default_role: viewer
+    # recommended: require_expiry: true once every key below has an expiry date
+    key_policy: {require_expiry: false, max_days: 365, warn_days: 14}
     api_keys:
-      "${EVALKIT_CI_KEY}": {name: ci, roles: [runner]}
-      "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest]}
+      "${EVALKIT_CI_KEY}": {name: ci, roles: [runner], expires: "${EVALKIT_CI_KEY_EXPIRES:-}"}
+      "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest], expires: "${EVALKIT_INGEST_KEY_EXPIRES:-}"}
 
 # Eval configs the API may start (file name -> YAML). Admin-controlled only.
 evalConfigs: {}
@@ -117,8 +123,11 @@ monitor:
   enabled: false
   schedule: "0 * * * *"            # hourly window
   config: hr-agent.yaml            # a file from evalConfigs with a 'monitoring' block
-retention:
+retention:                         # applies serverConfig.retention (runs_days, jobs_days, per-project overrides)
   enabled: true
   schedule: "30 3 * * *"
-  config: ""                       # any eval config naming the storage to purge (empty: skip)
-  olderThanDays: 90
+backup:                            # database + results, with a SHA-256 manifest (evalkit backup)
+  enabled: false                   # also use your database's native backups / point-in-time recovery
+  schedule: "0 2 * * *"
+  path: /data/backups              # a persistent volume or a mounted object-storage bucket
+  keep: 7

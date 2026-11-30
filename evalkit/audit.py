@@ -39,6 +39,18 @@ def default_path() -> Path:
     return Path(os.environ.get("EVALKIT_AUDIT_LOG", "results/evalkit/_audit/audit.jsonl"))
 
 
+_request_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("evalkit_audit_request_id", default=None)
+
+
+def set_request_id(rid: str | None):
+    """Tag events with the HTTP request that caused them (joins the audit trail to access logs)."""
+    return _request_id.set(rid)
+
+
+def reset_request_id(token) -> None:
+    _request_id.reset(token)
+
+
 def set_actor(actor: str | None):
     """Set the acting user for this thread/request (returns a reset token)."""
     return _actor.set(actor)
@@ -67,10 +79,14 @@ def _last_hash(path: Path) -> str:
 
 
 def emit(event: str, path: str | Path | None = None, **fields) -> dict | None:
-    """Record an event. Never raises: auditing must not break a run."""
+    """Record an event. Never raises: auditing must not break a run.
+    `path` is the audit FILE to write to (tests, tools); never use it as an event field."""
     if os.environ.get("EVALKIT_AUDIT", "on").lower() == "off":
         return None
     clean = {k: v for k, v in fields.items() if k.lower() not in _FORBIDDEN}
+    rid = _request_id.get()
+    if rid and "request_id" not in clean:
+        clean["request_id"] = rid
     if _db is not None and path is None:
         try:
             return _emit_db(_db, event, clean)

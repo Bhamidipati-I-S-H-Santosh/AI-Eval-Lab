@@ -35,6 +35,12 @@ workers:
   max_attempts: 3
 review: {threshold: 0.5, min_n: 20}    # judge-agreement: pass/fail threshold, reviews needed
 
+# Operations (docs/operations.md)
+logging: {format: json, level: info}
+metrics: {token: "${EVALKIT_METRICS_TOKEN:-}"}       # Prometheus: Authorization: Bearer <token>
+rate_limit: {requests_per_minute: 600, failed_auth: {max: 10, window_seconds: 300, lockout_seconds: 900}}
+retention: {runs_days: 90, jobs_days: 30, keep_blind_runs: true}
+
 auth:
   mode: oidc
   oidc:
@@ -46,6 +52,7 @@ auth:
     groups_claim: groups              # IdP groups, for project membership by group
     role_map: {EvalAdmins: admin, EvalRunners: runner, EvalViewers: viewer}
     default_role: viewer
-  api_keys:                           # CI pipelines and OTLP exporters (>= 16 chars, from secrets)
-    "${EVALKIT_CI_KEY}": {name: ci, roles: [runner]}
-    "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest]}
+  key_policy: {require_expiry: false, max_days: 365, warn_days: 14}   # set require_expiry: true once all keys expire
+  api_keys:                           # CI pipelines and OTLP exporters (>= 16 chars from secrets, or sha256:<hex>)
+    "${EVALKIT_CI_KEY}": {name: ci, roles: [runner], expires: "${EVALKIT_CI_KEY_EXPIRES:-}"}
+    "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest], expires: "${EVALKIT_INGEST_KEY_EXPIRES:-}"}
