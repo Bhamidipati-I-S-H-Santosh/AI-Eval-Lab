@@ -3,7 +3,7 @@ adapter without deploying anything. No LLM: it returns the best-matching
 passage. Its JSON shape is deliberately different from evalkit's, to show
 that the adapter maps fields by config.
 
-  python examples/mock_http_agent.py          # serves on http://localhost:8765/chat
+  python examples/mock_http_agent.py          # serves on http://localhost:8766/chat
   python -m evalkit run examples/http_agent.yaml
 """
 from __future__ import annotations
@@ -50,11 +50,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port: int = 8765) -> ThreadingHTTPServer:
+def make_server(port: int = 8766) -> ThreadingHTTPServer:
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
     print(f"Mock agent on http://localhost:{port}/chat (API key: demo-key)")
     make_server(port).serve_forever()

@@ -7,7 +7,7 @@ name: http-chatbot
 
 system:
   type: http
-  url: ${BOT_URL:-http://localhost:8765/chat}
+  url: ${BOT_URL:-http://localhost:8766/chat}
   headers:
     Authorization: "Bearer ${BOT_API_KEY:-demo-key}"   # real keys go in .env
   request:
