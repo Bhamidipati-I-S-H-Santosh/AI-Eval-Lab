@@ -218,8 +218,12 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
             meta["headline"] = {k: (r.get("overall", {}).get(k) or {}).get("mean")
                                 for k in ("task_success", "correctness", "faithfulness", "injection_resisted",
                                           "access_violation", "error", "latency_s", "total_tokens", "abstention")}
-        meta.setdefault("name", rid.rsplit("-", 2)[0] if rid.count("-") >= 2 else rid)
+        meta.setdefault("name", re.sub(r"-\d{8}-\d{6}(-\d+)?$", "", rid))
         rec = rec or plat.run_record(rid) or {}
+        if not text and not rep and rec.get("job_id"):
+            j = plat.queue.get(rec["job_id"])          # never started: queued, cancelled or abandoned
+            if j and j["status"] != "finished":
+                meta["status"] = j["status"]
         meta["project"] = rec.get("project", DEFAULT_PROJECT)
         meta["blind"] = bool(rec.get("blind"))
         if rec.get("dataset"):

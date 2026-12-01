@@ -308,7 +308,7 @@ const gateBadge = g => g === "PASSED" ? `<span class="badge b-good">${icon("chec
   : g === "FAILED" ? `<span class="badge b-bad">${icon("x")}Failed</span>` : `<span class="badge b-mute">No gates</span>`;
 function statusBadge(s) {
   const m = {cancelled: ["b-mute", "Cancelled"], running: ["b-info", '<span class="pulse"></span>Running'], complete: ["b-mute", "Complete"], incomplete: ["b-warn", icon("alert") + "Incomplete"],
-    prepared: ["b-mute", "Prepared"], "shard-complete": ["b-mute", "Shard done"], queued: ["b-mute", "Queued"], finished: ["b-good", icon("check") + "Finished"], failed: ["b-bad", icon("x") + "Failed"]};
+    prepared: ["b-mute", "Prepared"], "shard-complete": ["b-mute", "Shard done"], queued: ["b-mute", "Queued"], abandoned: ["b-bad", icon("x") + "Abandoned"], finished: ["b-good", icon("check") + "Finished"], failed: ["b-bad", icon("x") + "Failed"]};
   const [c, t] = m[s] || ["b-mute", esc(s || "Complete")];
   return `<span class="badge ${c}">${t}</span>`;
 }

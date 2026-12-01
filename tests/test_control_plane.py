@@ -465,6 +465,20 @@ def api(tmp_path, db_url):
     audit.configure_db(None)
 
 
+def test_run_cancelled_while_queued_is_listed_as_cancelled(tmp_path, db_url):
+    cfg = _server_files(tmp_path, db_url, n_cases=2)
+    with TestClient(create_app(cfg, start_workers=False)) as c:    # no worker: the job stays queued
+        first = c.post("/api/v1/runs", json={"config": "demo"}).json()
+        second = c.post("/api/v1/runs", json={"config": "demo"}).json()
+        assert second["run_id"].endswith("-2")
+        assert c.post(f"/api/v1/jobs/{second['job']}/cancel").json()["status"] == "cancelled"
+        runs = {r["run_id"]: r for r in c.get("/api/v1/runs").json()["runs"]}
+        assert runs[second["run_id"]]["status"] == "cancelled"
+        assert runs[first["run_id"]]["status"] == "queued"
+        assert runs[second["run_id"]]["name"] == "demo"            # not "demo-<date>"
+    audit.configure_db(None)
+
+
 def _wait(c, job, key, timeout=60):
     end = time.time() + timeout
     while time.time() < end:

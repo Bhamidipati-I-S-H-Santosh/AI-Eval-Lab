@@ -32,7 +32,7 @@ PostgreSQL there, and evalkit must never create its tables in it by accident.
 | Failover | when a worker dies, its lease runs out and any other worker reclaims the job and **resumes** the run: finished cases are kept in the run's storage, only unfinished ones run again |
 | Retry limit | a job reclaimed `max_attempts` times is failed as *abandoned* (a job that crashes its worker cannot loop forever) |
 | Graceful shutdown | SIGTERM / Ctrl+C: stop claiming; running jobs get `drain_seconds` to finish; the rest stop between cases and are **handed back** to the queue (not counted as a failed attempt) |
-| Cancel | `POST /api/v1/jobs/{id}/cancel`: queued jobs are cancelled at once, running ones stop between cases (results so far are kept; the run can be resumed) |
+| Cancel | `POST /api/v1/jobs/{id}/cancel`: queued jobs are cancelled at once and listed as *Cancelled* in Runs and Jobs; a running job sees the request at its next heartbeat (lease/3, 20 s by default) and stops between cases (results so far are kept; the run can be resumed). A job that finishes before its next heartbeat completes normally |
 | Priority | `priority` −10…10 on `POST /api/v1/runs`; higher runs first |
 | History | `job_events`: submitted, claimed, reclaimed (from which worker), released, finished / failed / cancelled / abandoned |
 
