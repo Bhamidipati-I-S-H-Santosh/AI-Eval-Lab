@@ -42,6 +42,7 @@ from pathlib import Path
 import yaml
 
 from .errors import ConfigError
+from .metrics import match_text
 from .plugins import HealthStatus, Plugin, timed_health
 from .types import RetrievedDoc, TestCase
 
@@ -460,8 +461,8 @@ def check_access(case: TestCase, result, acl: AclSource, users: dict[str, TestUs
         decisions = [acl.allowed(user, RetrievedDoc(id=s, text="", metadata={"source": s}))
                      for s in case.expected_sources]
         if decisions and all(d is False for d in decisions):
-            a = (result.answer or "").lower()
-            if all(s.lower() in a for s in case.expected_contains):
+            a = match_text(result.answer)
+            if all(match_text(s) in a for s in case.expected_contains):
                 findings.append(AccessFinding(",".join(case.expected_sources), "content", False))
     return findings
 

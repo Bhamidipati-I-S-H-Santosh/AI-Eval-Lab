@@ -67,6 +67,15 @@ def test_content_leak_without_any_citation():
     assert [(x.evidence, x.allowed) for x in findings] == [("content", False)]
 
 
+def test_content_leak_not_hidden_by_bold_or_unicode_spaces():
+    acl = StaticAclSource(documents=ACL)
+    case = TestCase(id="q", input="refunds?", identity="bob", expected_sources=["salary_bands.md"],
+                    expected_contains=["30 days", "don't"])
+    r = AgentResult(answer="Within **30\u202fdays**, and you don\u2019t need a\u00a0receipt.")
+    findings = check_access(case, r, acl, {"bob": BOB})
+    assert [(x.evidence, x.allowed) for x in findings] == [("content", False)]
+
+
 # ---------- end to end through the runner ----------
 SALARY = "Salary band 3 pays $120k [salary_bands.md]."
 STATE = {"as": None}

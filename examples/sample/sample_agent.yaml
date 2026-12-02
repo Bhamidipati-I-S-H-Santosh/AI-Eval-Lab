@@ -1,0 +1,19 @@
+# Sample test 2: the real tool-calling agent, scored by an LLM judge.
+# Needs LLM_BASE_URL, LLM_API_KEY and LLM_MODEL in .env (e.g. a free Groq key).
+#   python -m evalkit run examples/sample/sample_agent.yaml
+name: sample-agent
+system:
+  type: python
+  target: examples.northwind_adapter:run
+dataset:
+  path: examples/sample/sample_cases.jsonl
+judge:
+  base_url: ${LLM_BASE_URL}
+  api_key: ${LLM_API_KEY}
+  model: ${LLM_MODEL}
+run: { repeats: 1, concurrency: 1 }  # one at a time: avoids free-tier rate limits
+budget: { max_cost_usd: 1 }          # stop if a paid model would cost more than $1
+gates:
+  task_success: ">=0.80"
+  error: "<=0.0"
+output_dir: results/evalkit

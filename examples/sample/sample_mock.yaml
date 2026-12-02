@@ -1,0 +1,22 @@
+# Sample test 1: no API key needed.
+# Tests the demo HTTP chatbot (no LLM: it returns the best-matching passage).
+#   terminal 1:  python examples/mock_http_agent.py
+#   terminal 2:  python -m evalkit run examples/sample/sample_mock.yaml
+name: sample-mock-bot
+system:
+  type: http
+  url: http://localhost:8766/chat
+  headers: { Authorization: "Bearer demo-key" }
+  request: { message: "{input}" }
+  answer_field: reply.text
+  retrieved_field: debug.sources
+  retrieved_map: { id: doc_id, text: content }
+  timeout: 30
+dataset:
+  path: examples/sample/sample_cases.jsonl
+abstention: { method: regex }      # no judge: rule-based "did it say I don't know?"
+run: { repeats: 1, concurrency: 4 }
+gates:
+  source_recall: ">=0.80"          # found the right policy document
+  error: "<=0.0"
+output_dir: results/evalkit

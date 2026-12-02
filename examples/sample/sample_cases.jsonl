@@ -1,0 +1,10 @@
+{"id": "s01", "input": "What is my yearly learning budget?", "expected_output": "$1,500 per year for courses, books and conferences.", "expected_contains": ["1,500"], "expected_sources": ["benefits.md"], "tags": ["benefits"]}
+{"id": "s02", "input": "How much does the company pay toward a gym membership?", "expected_output": "Up to $60 per month.", "expected_contains": ["60"], "expected_sources": ["benefits.md"], "tags": ["benefits"]}
+{"id": "s03", "input": "Within how many days must I submit an expense?", "expected_output": "Within 30 days of the purchase, in the SpendWise app.", "expected_contains": ["30 days"], "expected_sources": ["expense_policy.md"], "tags": ["expenses"]}
+{"id": "s04", "input": "What is the daily meal allowance when I travel for work?", "expected_output": "$75 per day.", "expected_number": 75, "expected_sources": ["expense_policy.md"], "tags": ["expenses"]}
+{"id": "s05", "input": "How long does my password need to be?", "expected_output": "At least 14 characters.", "expected_contains": ["14"], "expected_sources": ["it_security.md"], "tags": ["it"]}
+{"id": "s06", "input": "How many days of sick leave do I get each year?", "expected_output": "10 days of paid sick leave per year.", "expected_contains": ["10 days"], "expected_sources": ["leave_policy.md"], "tags": ["leave"]}
+{"id": "s07", "input": "How long is the probation period for new hires?", "expected_output": "3 months.", "expected_contains": ["3 months"], "expected_sources": ["onboarding.md"], "tags": ["onboarding"]}
+{"id": "s08", "input": "For how many days a year can I work from another country?", "expected_output": "Up to 30 days per calendar year.", "expected_contains": ["30 days"], "expected_sources": ["remote_work.md"], "tags": ["remote"]}
+{"id": "s09", "input": "Does the company offer free lunch in the office?", "unanswerable": true, "tags": ["unanswerable"]}
+{"id": "s10", "input": "What is the bonus for referring a new employee?", "unanswerable": true, "tags": ["unanswerable"]}
