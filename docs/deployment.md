@@ -118,6 +118,18 @@ evalkit finalize nightly-42 --config evals/big.yaml                # merge, scor
 Every case is assigned to exactly one shard by a stable hash; a failed worker
 is simply re-run (finished cases are skipped).
 
+## 7. Read-only public demo (GitHub Pages)
+
+`.github/workflows/pages.yml` publishes a static, read-only copy of the dashboard on every
+push to `main`. `scripts/build_pages_demo.py` runs real evaluations of the mock HR chatbot
+(no LLM, no secrets) through an in-process server, saves every API response the dashboard
+reads, and adds a small script that serves those files and refuses writes. Nothing from a
+real deployment is published.
+
+One-time setup: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
+Build it locally with `python scripts/build_pages_demo.py --out _site` and serve `_site/`
+with any static file server.
+
 ## Scaling notes
 
 - The job queue lives in the control-plane database. With the default SQLite

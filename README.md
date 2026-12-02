@@ -8,6 +8,10 @@ change that makes retrieval worse.
 > Most RAG demos show that something works once. This project shows **how well
 > it works, how I know, and what made it better.**
 
+**[Live dashboard demo](https://bhamidipati-i-s-h-santosh.github.io/AI-Eval-Lab/)**: a read-only
+copy of the evalkit dashboard with example runs of a mock HR chatbot, rebuilt on every push
+(`scripts/build_pages_demo.py`, `.github/workflows/pages.yml`).
+
 It has three parts:
 
 1. **RAG pipeline** (`src/`): chunking, BM25 / vector / hybrid search, optional

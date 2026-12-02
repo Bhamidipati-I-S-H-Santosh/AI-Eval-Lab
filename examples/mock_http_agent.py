@@ -19,8 +19,8 @@ from evalkit.adapters.folder import FolderRetrieverAdapter  # noqa: E402
 DOCS = FolderRetrieverAdapter(str(Path(__file__).resolve().parent.parent / "data" / "docs"))
 
 
-def answer(message: str) -> dict:
-    hits = DOCS.search(message, k=3)
+def answer(message: str, k: int = 3) -> dict:
+    hits = DOCS.search(message, k=k)
     best = hits[0] if hits and (hits[0].score or 0) > 1.0 else None
     reply = f"According to {best.metadata['source']}: {best.text[:300]}" if best else "I don't know."
     return {
@@ -39,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer demo-key":
             self.send_error(401, "missing or wrong API key"); return
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
-        data = json.dumps(answer(body.get("message", ""))).encode()
+        data = json.dumps(answer(body.get("message", ""), getattr(self.server, "k", 3))).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
@@ -50,8 +50,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port: int = 8766) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def make_server(port: int = 8766, k: int = 3) -> ThreadingHTTPServer:
+    """k = passages the bot retrieves (k=1 makes a weaker bot, for before/after demos)."""
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.k = k
+    return server
 
 
 if __name__ == "__main__":
