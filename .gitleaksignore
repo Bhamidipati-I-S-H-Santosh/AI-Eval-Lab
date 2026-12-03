@@ -1,0 +1,4 @@
+# Findings reviewed and confirmed to be fake test values (not credentials).
+# tests/test_connections.py: a made-up judge API key used to check secret resolution.
+b85e4f10c17a18fc4e81ea1362078f93eae503c3:tests/test_connections.py:generic-api-key:209
+b85e4f10c17a18fc4e81ea1362078f93eae503c3:tests/test_connections.py:generic-api-key:220

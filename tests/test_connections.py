@@ -206,7 +206,7 @@ def test_resolution_builds_full_blocks_and_cli_refuses_references(tmp_path, monk
     c = make(tmp_path, monkeypatch)
     c.post(C, json={"name": "gpt", "type": "openai_compatible",
                     "settings": {"base_url": "https://api.example.com/v1", "model": "gpt-5.4-mini"},
-                    "secrets": {"api_key": "sk-secret-123456"}}, headers=h(ADMIN))
+                    "secrets": {"api_key": "judge-key-1111"}}, headers=h(ADMIN))
     c.post(C, json={"name": "tools", "type": "mcp", "settings": {"url": "https://mcp.example.com/mcp",
                                                                  "model_connection": "gpt"},
                     "secrets": {"token": "mcp-token-123456"}}, headers=h(ADMIN))
@@ -215,9 +215,9 @@ def test_resolution_builds_full_blocks_and_cli_refuses_references(tmp_path, monk
     out = conns.resolve_config("default", {"system": {"connection": "tools"}, "judge": {"connection": "gpt", "cache": "off"}})
     assert out["system"]["server"] == {"url": "https://mcp.example.com/mcp",
                                        "headers": {"Authorization": "Bearer mcp-token-123456"}}
-    assert out["system"]["model"]["api_key"] == "sk-secret-123456" and out["system"]["model"]["model"] == "gpt-5.4-mini"
+    assert out["system"]["model"]["api_key"] == "judge-key-1111" and out["system"]["model"]["model"] == "gpt-5.4-mini"
     assert out["judge"] == {"model": "gpt-5.4-mini", "cache": "off", "provider": {
-        "type": "openai_compatible", "base_url": "https://api.example.com/v1", "api_key": "sk-secret-123456"}}
+        "type": "openai_compatible", "base_url": "https://api.example.com/v1", "api_key": "judge-key-1111"}}
     with pytest.raises(ConfigError, match="is a model"):
         conns.resolve_config("default", {"system": {"connection": "gpt"}})
 
