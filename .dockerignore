@@ -3,6 +3,7 @@
 .venv
 .venv-local
 .env
+**/.env
 .evalkit_cache
 .pytest_cache
 **/__pycache__

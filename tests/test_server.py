@@ -263,3 +263,13 @@ def test_dashboard_does_not_open_in_ci(monkeypatch):
     monkeypatch.delenv("CI")
     monkeypatch.setenv("EVALKIT_NO_UI", "1")
     assert ui.disabled()
+
+
+def test_api_keys_may_be_environment_or_secret_references(monkeypatch):
+    """server.yaml writes keys as "${VAR}" / "${secret:name}": the key, not the reference, must be accepted."""
+    from evalkit.server.auth import Authenticator
+    monkeypatch.setenv("EVALKIT_TEST_ADMIN_KEY", "ek-admin-reference-0123456789")
+    a = Authenticator({"mode": "api_key", "api_keys": {"${EVALKIT_TEST_ADMIN_KEY}": {"name": "admin", "roles": ["admin"]}}})
+    assert a.authenticate({"x-api-key": "ek-admin-reference-0123456789"}, None).name == "admin"
+    with pytest.raises(AccessDeniedError):
+        a.authenticate({"x-api-key": "${EVALKIT_TEST_ADMIN_KEY}"}, None)

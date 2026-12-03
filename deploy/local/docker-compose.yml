@@ -1,0 +1,115 @@
+# The whole project on one machine, in Docker:
+#
+#   evalkit        API + dashboard + job workers   http://localhost:8080
+#   worker         an extra job worker (scale with --scale worker=3)
+#   postgres       evalkit's own control-plane database (not published to the host)
+#   otel-collector receives agents' OpenTelemetry traces  localhost:4318
+#   hr-bot         the demo HR chatbot (HTTP agent to evaluate)     http://hr-bot:8766/chat
+#   mcp-tools      the policy tools as an MCP server                 http://mcp-tools:8000/mcp
+#   app            the Streamlit demo of the RAG pipeline and agent  http://localhost:8501
+#
+# Start everything (creates deploy/local/.env with fresh secrets, builds, seeds):
+#   python deploy/local/setup.py
+# Stop:   docker compose -f deploy/local/docker-compose.yml down        (add -v to delete all data)
+#
+# Every published port is bound to 127.0.0.1 only. Secrets come from
+# deploy/local/.env (git-ignored, never copied into an image). The app reads
+# LLM_BASE_URL / LLM_API_KEY / LLM_MODEL from the repository's .env, if present.
+name: evalkit-local
+
+x-evalkit: &evalkit
+  image: evalkit:local
+  env_file: [.env]
+  environment:
+    EVALKIT_DATABASE_URL: postgresql://evalkit:${EVALKIT_DB_PASSWORD}@postgres:5432/evalkit
+  volumes:
+    - ./server.yaml:/etc/evalkit/server.yaml:ro
+    - ./configs:/etc/evalkit/configs:ro
+    - ../../examples/sample:/etc/evalkit/sample:ro
+    - evalkit-data:/data
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  stop_grace_period: 90s
+  restart: unless-stopped
+
+x-lab: &lab
+  image: evalkit-lab:local
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: evalkit
+      POSTGRES_USER: evalkit
+      POSTGRES_PASSWORD: ${EVALKIT_DB_PASSWORD:?run deploy/local/setup.py first}
+    volumes: [evalkit-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evalkit -d evalkit"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  evalkit:
+    <<: *evalkit
+    build:
+      context: ../..
+      args: {EXTRAS: "server,openai,anthropic,azure,aws,gcp,postgres,qdrant,pinecone,mcp,otel"}
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  worker:
+    <<: *evalkit
+    command: ["worker", "--config", "/etc/evalkit/server.yaml"]
+    pull_policy: never              # the image is built by the evalkit service
+    depends_on: {postgres: {condition: service_healthy}, evalkit: {condition: service_healthy}}
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["../otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
+    ports: ["127.0.0.1:4318:4318"]
+    environment:
+      EVALKIT_INGEST_KEY: ${EVALKIT_INGEST_KEY}
+    depends_on: [evalkit]
+    restart: unless-stopped
+
+  hr-bot:
+    <<: *lab
+    build: {context: ../.., dockerfile: deploy/local/lab.Dockerfile}
+    command: ["python", "examples/mock_http_agent.py", "8766"]
+    environment: {MOCK_AGENT_HOST: 0.0.0.0}
+
+  mcp-tools:
+    <<: *lab
+    command: ["python", "mcp_server.py"]
+    pull_policy: never
+    environment:
+      MCP_TRANSPORT: streamable-http
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: "8000"
+      MCP_ALLOWED_HOSTS: mcp-tools:8000,localhost:8000,127.0.0.1:8000
+    depends_on: [hr-bot]            # built by hr-bot's build section
+
+  app:
+    <<: *lab
+    pull_policy: never
+    environment: {HOME: /tmp}       # streamlit writes its settings under $HOME
+    env_file:
+      - path: ../../.env
+        required: false
+    volumes: [lab-results:/app/results, lab-cache:/app/.cache]
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on: [hr-bot]
+
+volumes:
+  evalkit-data: {}
+  evalkit-db: {}
+  lab-results: {}
+  lab-cache: {}

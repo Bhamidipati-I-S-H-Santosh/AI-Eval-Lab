@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+.venv-local
+.env
+**/.env
+.evalkit_cache
+.pytest_cache
+**/__pycache__
+results
+qdrant_data
+tests
+docs
+deploy
+.claude

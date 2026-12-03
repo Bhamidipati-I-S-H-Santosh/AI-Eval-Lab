@@ -1,0 +1,40 @@
+# evalkit server for the local Docker deployment (deploy/local/docker-compose.yml).
+# Sign-in is by API key: no identity provider is needed. For SSO, see
+# deploy/examples/server.yaml (auth.mode: oidc).
+storage:
+  type: local
+  root: /data/runs
+
+secrets: {type: env}
+
+configs_dir: /etc/evalkit/configs        # configs the API may start (mounted read-only)
+datasets_dir: /data/datasets
+public_url: http://localhost:8080
+session_secret: ${EVALKIT_SESSION_SECRET}
+max_upload_mb: 20
+
+database:
+  url: ${EVALKIT_DATABASE_URL}           # the stack's own PostgreSQL (not published to the host)
+workers:
+  enabled: true
+  slots: 2
+  lease_seconds: 60
+  drain_seconds: 60
+  max_attempts: 3
+review: {threshold: 0.5, min_n: 20}
+
+connections:
+  encryption_key: ${EVALKIT_CONNECTIONS_KEY}   # PostgreSQL: one key shared by the API and the workers
+  test_timeout: 60
+
+logging: {format: json, level: info}
+metrics: {token: "${EVALKIT_METRICS_TOKEN}"}
+rate_limit: {requests_per_minute: 600, failed_auth: {max: 10, window_seconds: 300, lockout_seconds: 900}}
+retention: {runs_days: 90, jobs_days: 30, keep_blind_runs: true}
+
+auth:
+  mode: api_key
+  key_policy: {require_expiry: false, max_days: 365, warn_days: 14}
+  api_keys:
+    "${EVALKIT_ADMIN_KEY}": {name: admin, roles: [admin]}
+    "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest]}

@@ -50,14 +50,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def make_server(port: int = 8766, k: int = 3) -> ThreadingHTTPServer:
+def make_server(port: int = 8766, k: int = 3, host: str = "127.0.0.1") -> ThreadingHTTPServer:
     """k = passages the bot retrieves (k=1 makes a weaker bot, for before/after demos)."""
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
     server.k = k
     return server
 
 
 if __name__ == "__main__":
+    import os
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
-    print(f"Mock agent on http://localhost:{port}/chat (API key: demo-key)")
-    make_server(port).serve_forever()
+    host = os.getenv("MOCK_AGENT_HOST", "127.0.0.1")      # 0.0.0.0 inside a container
+    print(f"Mock agent on http://{host}:{port}/chat (API key: demo-key)", flush=True)
+    make_server(port, host=host).serve_forever()

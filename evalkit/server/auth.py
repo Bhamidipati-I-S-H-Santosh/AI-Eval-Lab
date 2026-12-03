@@ -225,7 +225,7 @@ class Authenticator:
     key_lookup = None      # set by the server: project API keys stored in the database
 
     def __init__(self, cfg: dict | None):
-        from ..secrets import resolve_config
+        from ..secrets import resolve_config, resolve_value
         cfg = resolve_config(cfg or {"mode": "none"})
         self.mode = cfg.get("mode", "none")
         if self.mode not in ("none", "api_key", "oidc"):
@@ -238,7 +238,7 @@ class Authenticator:
                                 float(kp.get("warn_days", 14)))
         self.api_keys = {}
         for key, v in (cfg.get("api_keys") or {}).items():
-            key = str(key or "")
+            key = resolve_value(str(key or ""))      # the key itself is usually "${VAR}" / "${secret:...}"
             m = _SHA.match(key)
             if not m and len(key) < 16:
                 raise ConfigError("API keys must be at least 16 characters (use a secret reference or sha256:<hex>)")
