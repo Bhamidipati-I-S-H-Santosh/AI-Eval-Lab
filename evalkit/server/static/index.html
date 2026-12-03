@@ -6,152 +6,191 @@
 <title>evalkit</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232370cd'/%3E%3Cpath d='M9 17l4.5 4.5L23 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-/* ---------- tokens (reference palette; dark steps selected, not flipped) ---------- */
+/* ---------- tokens (series/status colors: validated reference palette; dark steps selected, not flipped) ---------- */
 :root {
   color-scheme: light;
-  --page: #f6f6f4; --surface: #ffffff; --surface-2: #f9f9f8; --sunken: #f1f1ef;
-  --ink: #191919; --ink-2: #555552; --ink-3: #6b6b67; --line: #e7e7e4; --line-2: #d6d6d2;
-  --axis: #c2c2c2; --grid: #ececea;
-  --accent: #2370cd; --accent-ink: #1b64be; --accent-wash: #e8f1fc; --accent-track: #cce3fd;
+  --page: #f7f7f8; --surface: #ffffff; --surface-2: #fafafa; --sunken: #f4f4f5; --side: #fbfbfb;
+  --ink: #18181b; --ink-2: #52525b; --ink-3: #71717a; --line: #e4e4e7; --line-2: #d4d4d8;
+  --axis: #c2c2c2; --grid: #ececee;
+  --accent: #2370cd; --accent-ink: #1b64be; --accent-wash: #eaf2fc; --accent-track: #cce3fd;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
-  --good: #0aac23; --good-ink: #006c10; --good-wash: #e7f6e9;
-  --warn: #fbb315; --warn-ink: #8a5a00; --warn-wash: #fff5dc;
+  --good: #0aac23; --good-ink: #006c10; --good-wash: #e9f7eb;
+  --warn: #fbb315; --warn-ink: #8a5a00; --warn-wash: #fff6de;
   --serious: #f18a59;
-  --crit: #dc3c3d; --crit-ink: #b42324; --crit-wash: #fdecec;
-  --shadow: 0 1px 2px rgba(16,16,14,.05), 0 1px 1px rgba(16,16,14,.03);
-  --shadow-lg: 0 12px 32px rgba(16,16,14,.14), 0 2px 6px rgba(16,16,14,.06);
+  --crit: #dc3c3d; --crit-ink: #b42324; --crit-wash: #fdeeee;
+  --shadow: 0 1px 2px rgba(24,24,27,.04);
+  --shadow-lg: 0 16px 40px rgba(24,24,27,.16), 0 2px 8px rgba(24,24,27,.06);
   --radius: 10px;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --page: #0f0f0e; --surface: #191918; --surface-2: #1e1e1d; --sunken: #141413;
-    --ink: #efefec; --ink-2: #b4b4af; --ink-3: #9c9c97; --line: #2c2c2a; --line-2: #3a3a37;
-    --axis: #474747; --grid: #262624;
+    --page: #0c0c0d; --surface: #141416; --surface-2: #18181b; --sunken: #1f1f23; --side: #111113;
+    --ink: #f4f4f5; --ink-2: #b4b4bc; --ink-3: #8f8f99; --line: #27272a; --line-2: #3f3f46;
+    --axis: #4a4a50; --grid: #232326;
     --accent: #519ced; --accent-ink: #84b9f3; --accent-wash: #142336; --accent-track: #1d3554;
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
     --good: #0aac23; --good-ink: #53c556; --good-wash: #10261a;
     --warn: #fbb315; --warn-ink: #f3c45a; --warn-wash: #2b2412;
     --crit: #dc3c3d; --crit-ink: #f07f80; --crit-wash: #301617;
-    --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 16px 40px rgba(0,0,0,.55);
+    --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 20px 48px rgba(0,0,0,.6);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0f0f0e; --surface: #191918; --surface-2: #1e1e1d; --sunken: #141413;
-  --ink: #efefec; --ink-2: #b4b4af; --ink-3: #9c9c97; --line: #2c2c2a; --line-2: #3a3a37;
-  --axis: #474747; --grid: #262624;
+  --page: #0c0c0d; --surface: #141416; --surface-2: #18181b; --sunken: #1f1f23; --side: #111113;
+  --ink: #f4f4f5; --ink-2: #b4b4bc; --ink-3: #8f8f99; --line: #27272a; --line-2: #3f3f46;
+  --axis: #4a4a50; --grid: #232326;
   --accent: #519ced; --accent-ink: #84b9f3; --accent-wash: #142336; --accent-track: #1d3554;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
   --good: #0aac23; --good-ink: #53c556; --good-wash: #10261a;
   --warn: #fbb315; --warn-ink: #f3c45a; --warn-wash: #2b2412;
   --crit: #dc3c3d; --crit-ink: #f07f80; --crit-wash: #301617;
-  --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 16px 40px rgba(0,0,0,.55);
+  --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 20px 48px rgba(0,0,0,.6);
 }
 
 /* ---------- base ---------- */
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: 13.5px/1.5 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-feature-settings: "cv11", "ss01"; background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
 a { color: var(--accent-ink); text-decoration: none; } a:hover { text-decoration: underline; }
 button, input, select, textarea { font: inherit; color: inherit; }
-code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+code, .mono, pre { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; font-size: 12px; }
 .num { font-variant-numeric: tabular-nums; }
 .muted { color: var(--ink-3); } .small { font-size: 12.5px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; font: 600 11px/1 ui-monospace, Consolas, monospace; color: var(--ink-3); background: var(--surface); }
 
 /* ---------- shell ---------- */
-.app { display: grid; grid-template-columns: 236px 1fr; min-height: 100vh; }
-.sidebar { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; }
-.brand-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; }
-.brand-name { font-weight: 650; font-size: 15.5px; letter-spacing: -.1px; }
-.brand-ver { margin-left: auto; font-size: 11px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 20px; padding: 0 7px; }
-.nav { padding: 6px 10px; overflow-y: auto; flex: 1; }
-.nav-h { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); padding: 14px 10px 6px; font-weight: 600; }
-.nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; color: var(--ink-2); font-weight: 500; text-decoration: none; }
-.nav a svg { width: 17px; height: 17px; flex: none; stroke: currentColor; }
+.app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.sidebar { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #6d28d9)); display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+.brand-name { font-weight: 650; font-size: 15px; letter-spacing: -.2px; }
+.brand-ver { margin-left: auto; font-size: 11px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 20px; padding: 0 7px; background: var(--surface); }
+.side-block { padding: 0 12px 8px; display: grid; gap: 8px; }
+.proj { display: grid; gap: 3px; }
+.proj label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); font-weight: 600; padding-left: 2px; }
+.proj select { appearance: none; -webkit-appearance: none; width: 100%; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 28px 0 10px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 10l4-4 4 4M8 14l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center / 15px; font-weight: 550; cursor: pointer; box-shadow: var(--shadow); text-overflow: ellipsis; }
+.proj select:hover { border-color: var(--line-2); }
+.cmdk-btn { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-3); cursor: pointer; text-align: left; box-shadow: var(--shadow); }
+.cmdk-btn:hover { border-color: var(--line-2); color: var(--ink-2); }
+.cmdk-btn svg { width: 15px; height: 15px; } .cmdk-btn span { flex: 1; } .cmdk-btn .kbd { height: 18px; font-size: 10.5px; }
+.nav { padding: 4px 10px; overflow-y: auto; flex: 1; }
+.nav-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); padding: 14px 10px 5px; font-weight: 600; }
+.nav a { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); font-weight: 500; text-decoration: none; position: relative; }
+.nav a svg { width: 16px; height: 16px; flex: none; stroke: currentColor; opacity: .85; }
 .nav a:hover { background: var(--sunken); color: var(--ink); }
-.nav a.on { background: var(--accent-wash); color: var(--accent-ink); }
-.nav .count { margin-left: auto; font-size: 11.5px; background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 600; }
+.nav a.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.nav a.on svg { color: var(--accent); opacity: 1; }
+.nav .count { margin-left: auto; font-size: 11px; background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 600; line-height: 18px; }
 .me { border-top: 1px solid var(--line); padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
-.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); display: grid; place-items: center; font-weight: 650; font-size: 12.5px; flex: none; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); display: grid; place-items: center; font-weight: 650; font-size: 12px; flex: none; }
 .me-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .me-role { font-size: 11.5px; color: var(--ink-3); }
 .main { min-width: 0; display: flex; flex-direction: column; }
-.topbar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 28px; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 5; }
-.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-3); min-width: 0; }
+.topbar { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 32px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--page) 85%, transparent); backdrop-filter: saturate(1.4) blur(8px); position: sticky; top: 0; z-index: 5; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); min-width: 0; }
+.crumbs a { color: var(--ink-3); } .crumbs a:hover { color: var(--ink); text-decoration: none; }
 .crumbs b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.top-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.env { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line-2); color: var(--ink-2); }
-.content { padding: 24px 28px 60px; max-width: 1360px; width: 100%; }
-.page-h { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
-.page-h h1 { font-size: 21px; margin: 0; letter-spacing: -.2px; font-weight: 650; }
-.page-h p { margin: 3px 0 0; color: var(--ink-3); }
-.page-h .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.top-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.env { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line-2); color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.env::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+.content { padding: 28px 32px 72px; max-width: 1400px; width: 100%; }
+.page-h { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.page-h h1 { font-size: 20px; margin: 0; letter-spacing: -.3px; font-weight: 650; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.page-h p { margin: 4px 0 0; color: var(--ink-3); }
+.page-h .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; color: var(--ink-3); font-size: 12.5px; }
+.meta-row > span { display: inline-flex; align-items: center; gap: 5px; }
+.meta-row svg { width: 14px; height: 14px; }
+.copy { border: 0; background: none; padding: 2px; border-radius: 4px; cursor: pointer; color: var(--ink-3); display: inline-grid; }
+.copy:hover { background: var(--sunken); color: var(--ink); } .copy svg { width: 13px; height: 13px; }
 
 /* ---------- components ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-.card-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.card-h h2 { font-size: 14.5px; margin: 0; font-weight: 600; }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 50px; flex-wrap: wrap; }
+.card-h h2 { font-size: 13.5px; margin: 0; font-weight: 600; }
 .card-h .sub { color: var(--ink-3); font-size: 12.5px; }
 .card-h .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.card-b { padding: 16px 18px; }
+.card-b { padding: 16px; }
 .grid { display: grid; gap: 16px; }
-.g-tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.g-tiles { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .g-2 { grid-template-columns: 2fr 1fr; } .g-2e { grid-template-columns: 1fr 1fr; }
 @media (max-width: 1100px) { .g-2, .g-2e { grid-template-columns: 1fr; } }
 .stack > * + * { margin-top: 16px; }
 
-.tile { padding: 16px 18px; }
-.tile-l { color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
-.tile-v { font-size: 26px; font-weight: 650; letter-spacing: -.4px; margin-top: 4px; display: flex; align-items: baseline; gap: 8px; }
-.tile-d { font-size: 12.5px; font-weight: 600; }
-.tile-f { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--ink-3); font-size: 12px; }
+.tile { padding: 14px 16px; min-width: 0; }
+.tile-l { color: var(--ink-3); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.tile-v { font-size: 24px; font-weight: 650; letter-spacing: -.5px; margin-top: 2px; display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.tile-d { font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.tile-f { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--ink-3); font-size: 12px; min-height: 18px; }
 .up-good { color: var(--good-ink); } .down-bad { color: var(--crit-ink); }
 
-.btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-weight: 550; white-space: nowrap; }
+/* scorecard (one cell per metric, delta vs baseline) */
+.scorecard { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.sc { padding: 12px 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; min-width: 0; }
+.sc-l { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-v { font-size: 20px; font-weight: 650; letter-spacing: -.4px; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+.sc-f { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.sc .bar { height: 4px; border-radius: 2px; background: var(--sunken); margin-top: 8px; overflow: hidden; }
+.sc .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.sc .bar.bad i { background: var(--crit); } .sc .bar.warn i { background: var(--warn); }
+.baseline-note svg { width: 15px; height: 15px; flex: none; }
+.baseline-note { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); margin: 0 0 8px; flex-wrap: wrap; }
+
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-weight: 550; white-space: nowrap; box-shadow: var(--shadow); color: var(--ink); }
 .btn:hover { background: var(--sunken); text-decoration: none; }
-.btn svg { width: 16px; height: 16px; stroke: currentColor; }
+.btn svg { width: 15px; height: 15px; stroke: currentColor; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn.primary:hover { filter: brightness(1.07); }
-.btn.ghost { border-color: transparent; background: transparent; }
-.btn.ghost:hover { background: var(--sunken); }
-.btn.sm { height: 28px; padding: 0 10px; font-size: 13px; }
-.btn.icon { width: 34px; padding: 0; justify-content: center; }
-.btn:disabled { opacity: .5; cursor: default; }
-.input, select.input { height: 34px; border: 1px solid var(--line-2); border-radius: 8px; padding: 0 10px; background: var(--surface); min-width: 0; }
+.btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+.btn.ghost { border-color: transparent; background: transparent; box-shadow: none; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--sunken); color: var(--ink); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.btn.icon { width: 32px; padding: 0; justify-content: center; } .btn.sm.icon { width: 28px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.input, select.input { height: 32px; border: 1px solid var(--line-2); border-radius: 8px; padding: 0 10px; background: var(--surface); min-width: 0; }
 .input:focus { outline: 2px solid var(--accent-track); border-color: var(--accent); }
-.search { position: relative; } .search svg { position: absolute; left: 10px; top: 9px; width: 16px; height: 16px; stroke: var(--ink-3); }
+.search { position: relative; } .search svg { position: absolute; left: 10px; top: 8px; width: 16px; height: 16px; stroke: var(--ink-3); }
 .search .input { padding-left: 32px; width: 260px; }
-.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 18px; border-bottom: 1px solid var(--line); }
-.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; background: var(--surface); padding: 0 12px; height: 32px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
-.seg button + button { border-left: 1px solid var(--line-2); }
-.seg button.on { background: var(--accent-wash); color: var(--accent-ink); }
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: var(--sunken); padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 0 10px; height: 26px; cursor: pointer; color: var(--ink-2); font-weight: 500; border-radius: 6px; font-size: 12.5px; }
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow); font-weight: 600; }
 
-.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
-.badge svg { width: 13px; height: 13px; }
-.b-good { background: var(--good-wash); color: var(--good-ink); }
-.b-bad { background: var(--crit-wash); color: var(--crit-ink); }
-.b-warn { background: var(--warn-wash); color: var(--warn-ink); }
-.b-info { background: var(--accent-wash); color: var(--accent-ink); }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+.badge svg { width: 12px; height: 12px; }
+.b-good { background: var(--good-wash); color: var(--good-ink); border-color: color-mix(in srgb, var(--good) 22%, transparent); }
+.b-bad { background: var(--crit-wash); color: var(--crit-ink); border-color: color-mix(in srgb, var(--crit) 22%, transparent); }
+.b-warn { background: var(--warn-wash); color: var(--warn-ink); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.b-info { background: var(--accent-wash); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
 .b-mute { background: var(--sunken); color: var(--ink-2); border-color: var(--line); }
-.chip { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--sunken); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); margin: 0 4px 4px 0; }
+.chip { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--sunken); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); margin: 0 4px 4px 0; line-height: 20px; }
 
-table.t { width: 100%; border-collapse: collapse; }
-.t th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); white-space: nowrap; position: sticky; top: 0; }
+/* score pill: value tinted by level, optional delta vs the previous run */
+.score { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score b { display: inline-block; min-width: 50px; text-align: center; padding: 1px 7px; border-radius: 6px; font-weight: 600; font-size: 12.5px; }
+.score .lv-good { background: var(--good-wash); color: var(--good-ink); }
+.score .lv-warn { background: var(--warn-wash); color: var(--warn-ink); }
+.score .lv-bad { background: var(--crit-wash); color: var(--crit-ink); }
+.score .lv-none { color: var(--ink-3); font-weight: 500; }
+.dlt { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.t th { text-align: left; font-size: 11px; font-weight: 600; color: var(--ink-3); padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); white-space: nowrap; position: sticky; top: 0; text-transform: uppercase; letter-spacing: .4px; }
 .t th.sortable { cursor: pointer; user-select: none; } .t th.sortable:hover { color: var(--ink); }
-.t td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.t td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .t tr:last-child td { border-bottom: 0; }
 .t tbody tr.click { cursor: pointer; } .t tbody tr.click:hover td { background: var(--surface-2); }
 .t td.r, .t th.r { text-align: right; }
 .t .wrap { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-name { font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .table-scroll { overflow-x: auto; }
 .empty { padding: 44px 20px; text-align: center; color: var(--ink-3); }
-.empty svg { width: 34px; height: 34px; stroke: var(--line-2); margin-bottom: 8px; }
-.empty b { display: block; color: var(--ink); margin-bottom: 4px; font-size: 14.5px; }
+.empty svg { width: 32px; height: 32px; stroke: var(--line-2); margin-bottom: 8px; }
+.empty b { display: block; color: var(--ink); margin-bottom: 4px; font-size: 14px; }
 
 .meter { display: flex; align-items: center; gap: 10px; }
 .meter .track { flex: 1; height: 6px; border-radius: 3px; background: var(--accent-track); overflow: hidden; min-width: 60px; }
@@ -160,54 +199,110 @@ table.t { width: 100%; border-collapse: collapse; }
 .meter.warn .track { background: var(--warn-wash); } .meter.warn .fill { background: var(--warn); }
 .meter span { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 550; }
 
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 0 12px; }
-.tabs button { border: 0; background: none; padding: 12px 12px 10px; cursor: pointer; color: var(--ink-3); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
-.tabs .n { font-size: 11.5px; background: var(--sunken); border-radius: 10px; padding: 0 6px; margin-left: 4px; color: var(--ink-2); }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding: 0 10px; }
+.tabs button { border: 0; background: none; padding: 12px 10px 10px; cursor: pointer; color: var(--ink-3); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs .n { font-size: 11px; background: var(--sunken); border-radius: 10px; padding: 0 6px; margin-left: 5px; color: var(--ink-2); }
 
-.banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-radius: var(--radius); border: 1px solid; }
-.banner svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
-.banner.good { background: var(--good-wash); border-color: color-mix(in srgb, var(--good) 35%, transparent); color: var(--good-ink); }
-.banner.bad { background: var(--crit-wash); border-color: color-mix(in srgb, var(--crit) 35%, transparent); color: var(--crit-ink); }
-.banner.warn { background: var(--warn-wash); border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn-ink); }
-.banner.info { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent-ink); }
+.banner { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border-radius: var(--radius); border: 1px solid; }
+.banner svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.banner.good { background: var(--good-wash); border-color: color-mix(in srgb, var(--good) 30%, transparent); color: var(--good-ink); }
+.banner.bad { background: var(--crit-wash); border-color: color-mix(in srgb, var(--crit) 30%, transparent); color: var(--crit-ink); }
+.banner.warn { background: var(--warn-wash); border-color: color-mix(in srgb, var(--warn) 40%, transparent); color: var(--warn-ink); }
+.banner.info { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent-ink); }
 .banner ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink); }
 
-.progress { height: 8px; background: var(--accent-track); border-radius: 4px; overflow: hidden; }
-.progress > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s ease; }
+.progress { height: 6px; background: var(--accent-track); border-radius: 3px; overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s ease; }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
 
-.kv { display: grid; grid-template-columns: 170px 1fr; gap: 8px 16px; font-size: 13.5px; }
+.kv { display: grid; grid-template-columns: 170px 1fr; gap: 8px 16px; font-size: 13px; }
 .kv dt { color: var(--ink-3); } .kv dd { margin: 0; word-break: break-all; }
 
-/* drawer */
-.scrim { position: fixed; inset: 0; background: rgba(10,10,9,.35); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .15s; }
-.scrim.on { opacity: 1; pointer-events: auto; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 96vw); background: var(--surface); z-index: 41; box-shadow: var(--shadow-lg); transform: translateX(100%); transition: transform .2s ease; display: flex; flex-direction: column; }
-.drawer.on { transform: none; }
-.drawer-h { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
-.drawer-h h3 { margin: 0; font-size: 15.5px; }
-.drawer-b { padding: 18px 20px; overflow-y: auto; flex: 1; }
-.sec { margin-bottom: 20px; } .sec h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); }
-.quote { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
-.step { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
-.step-h { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--surface-2); font-weight: 600; font-size: 13px; }
-.step-b { padding: 8px 12px; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); }
+/* case grid: one cell per test case (pass / fail / error / not scored) */
+.cgrid-wrap { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.cgrid-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-bottom: 10px; }
+.cgrid-h b { color: var(--ink); }
+.cgrid-h .key { display: inline-flex; align-items: center; gap: 5px; }
+.cgrid { display: flex; flex-wrap: wrap; gap: 2px; }
+.cell { width: 16px; height: 16px; border-radius: 3px; border: 0; padding: 0; cursor: pointer; background: var(--line-2); }
+.cell:hover, .cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.o-pass { background: var(--good); } .o-fail { background: var(--crit); } .o-error { background: var(--warn); } .o-na { background: var(--line-2); }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 
-/* modal & toast */
-.modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: rgba(10,10,9,.35); }
+/* skeleton loading */
+.skel { background: linear-gradient(90deg, var(--sunken) 25%, color-mix(in srgb, var(--sunken) 50%, var(--surface)) 50%, var(--sunken) 75%); background-size: 200% 100%; animation: skel 1.3s linear infinite; border-radius: 6px; }
+@keyframes skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel, .pulse { animation: none; } .drawer, .scrim { transition: none; } }
+
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgba(9,9,11,.4); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 96vw); background: var(--surface); z-index: 41; box-shadow: var(--shadow-lg); transform: translateX(100%); transition: transform .2s ease; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.drawer.on { transform: none; }
+.drawer.wide { width: min(1100px, 96vw); }
+.drawer-h { padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.drawer-h h3 { margin: 0; font-size: 15px; }
+.drawer-nav { margin-left: auto; display: flex; gap: 4px; align-items: center; color: var(--ink-3); font-size: 12px; }
+.drawer-b { padding: 18px 20px; overflow-y: auto; flex: 1; }
+.sec { margin-bottom: 22px; } .sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.quote { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font-size: 13px; }
+.io { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 760px) { .io { grid-template-columns: 1fr; } }
+.pair-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-width: 0; flex-wrap: wrap; }
+.io > div { display: flex; flex-direction: column; min-width: 0; } .io .quote { flex: 1; }
+
+/* trace timeline */
+.tl { position: relative; margin: 0; padding: 0; list-style: none; }
+.tl > li { position: relative; padding: 0 0 10px 34px; }
+.tl > li::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--line); }
+.tl > li:last-child::before { display: none; }
+.tl-n { position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.tl details { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.tl summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; list-style: none; font-size: 13px; }
+.tl summary::-webkit-details-marker { display: none; }
+.tl summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3); transform: rotate(-45deg); transition: transform .15s; }
+.tl details[open] summary::after { transform: rotate(45deg); }
+.tl summary .peek { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: 12px; }
+.tl .io-l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; padding: 8px 10px 0; }
+pre.json { margin: 0; padding: 6px 10px 10px; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); max-height: 280px; overflow: auto; }
+pre.json .k { color: var(--accent-ink); } pre.json .s { color: var(--good-ink); } pre.json .n { color: var(--warn-ink); }
+
+/* compare: run pickers */
+.ab { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; padding: 12px 16px; }
+.ab .side { display: grid; gap: 4px; min-width: 0; } .ab .side label { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.ab select { width: 100%; }
+.tag-a, .tag-b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-size: 11px; font-weight: 700; color: #fff; }
+.tag-a { background: var(--s1); } .tag-b { background: var(--s2); }
+
+/* modal, palette & toast */
+.modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: rgba(9,9,11,.4); }
 .modal .card { width: min(460px, 94vw); box-shadow: var(--shadow-lg); }
 .field { display: grid; gap: 6px; margin-bottom: 14px; } .field label { font-weight: 550; font-size: 13px; }
 .field .hint { font-size: 12px; color: var(--ink-3); }
+.palette { position: fixed; inset: 0; z-index: 55; background: rgba(9,9,11,.4); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.palette .panel { width: min(620px, 94vw); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); overflow: hidden; }
+.palette .pin { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.palette .pin svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.palette input { flex: 1; height: 50px; border: 0; outline: 0; background: transparent; font-size: 15px; }
+.palette .list { max-height: 52vh; overflow-y: auto; padding: 6px; }
+.palette .grp { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); font-weight: 600; padding: 10px 10px 4px; }
+.palette .it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.palette .it svg { width: 16px; height: 16px; color: var(--ink-3); flex: none; }
+.palette .it .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette .it .d { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.palette .it.on { background: var(--accent-wash); } .palette .it.on svg { color: var(--accent-ink); }
+.palette .foot { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-3); background: var(--surface-2); }
+.palette .foot span { display: inline-flex; gap: 5px; align-items: center; }
 .toasts { position: fixed; bottom: 20px; right: 20px; z-index: 60; display: grid; gap: 8px; }
-.toast { background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 8px; box-shadow: var(--shadow-lg); max-width: 380px; font-size: 13.5px; }
+.toast { background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow-lg); max-width: 380px; font-size: 13px; }
 .toast.bad { background: var(--crit); color: #fff; }
 
 /* login */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
-.login .card { width: min(400px, 100%); padding: 28px; }
-.login h1 { font-size: 20px; margin: 16px 0 4px; }
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(1200px 600px at 50% -10%, var(--accent-wash), transparent 70%), var(--page); }
+.login .card { width: min(400px, 100%); padding: 28px; box-shadow: var(--shadow-lg); }
+.login h1 { font-size: 20px; margin: 16px 0 4px; letter-spacing: -.3px; }
 
 /* ---------- charts ---------- */
 .chart { position: relative; }
@@ -231,6 +326,39 @@ table.t { width: 100%; border-collapse: collapse; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
 .spark { display: block; }
+.gate-dots { display: inline-flex; gap: 3px; align-items: center; }
+.gate-dots i { width: 8px; height: 14px; border-radius: 2px; display: inline-block; }
+/* connections */
+.cat-sec + .cat-sec { margin-top: 22px; }
+.cat-sec h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.cat-sec h3 svg { width: 14px; height: 14px; }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.cat { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); transition: border-color .15s, box-shadow .15s; min-width: 0; }
+.cat:hover { border-color: var(--line-2); box-shadow: var(--shadow); }
+.cat-h { display: flex; gap: 10px; align-items: flex-start; }
+.cat-h .badge { margin-left: auto; flex: none; }
+.cat-t { font-weight: 600; }
+.cat p { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; flex: 1; }
+.cat-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; min-height: 28px; }
+.logo { width: 32px; height: 32px; border-radius: 8px; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 12px; letter-spacing: .2px; background: var(--sunken); color: var(--ink-2); border: 1px solid var(--line); }
+.logo.k-agent { background: var(--accent-wash); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+.ilabel { display: flex; align-items: center; gap: 8px; } .ilabel .logo { width: 24px; height: 24px; font-size: 10px; border-radius: 6px; }
+.drawer-h .logo { width: 36px; height: 36px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--ink-3); flex: none; }
+.dot.ok { background: var(--good); } .dot.bad { background: var(--crit); } .dot.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.cstat { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 550; } .cstat .muted { font-weight: 400; }
+.drawer-f { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; background: var(--surface); }
+.btn.danger { color: var(--crit-ink); } .btn.danger:hover { background: var(--crit-wash); }
+.req { color: var(--crit); margin-left: 3px; }
+.input.ta { height: auto; padding: 8px 10px; line-height: 1.45; resize: vertical; }
+.input.invalid { border-color: var(--crit); outline-color: color-mix(in srgb, var(--crit) 30%, transparent); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.check input { width: 15px; height: 15px; accent-color: var(--accent); }
+details.adv { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+details.adv summary { cursor: pointer; font-weight: 550; color: var(--ink-2); }
+.form-sep { border-top: 1px solid var(--line); margin: 4px 0 16px; }
+.field[hidden] { display: none; }
+body:has(.drawer.on) .toasts { bottom: 72px; }
 </style>
 </head>
 <body>
@@ -270,8 +398,25 @@ const ICON = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/>',
   server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  prev: '<path d="M15 6l-6 6 6 6"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  hash: '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9.5 13v1M14.5 13v1M9 17h6"/>',
+  tool: '<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L3.5 17.5l3 3 5.8-5.8a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.5-.5-.5-2.5z"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  zap: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  file: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
 };
-const icon = (n, cls = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true">${ICON[n] || ""}</svg>`;
+const icon = (n, cls = "") => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true">${ICON[n] || ""}</svg>`;
 const pct = v => v == null ? "–" : (v * 100).toFixed(v === 1 || v === 0 ? 0 : 1) + "%";
 const fix = (v, d = 2) => v == null ? "–" : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
 const compact = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? (v / 1e3).toFixed(1) + "K" : Math.round(v).toLocaleString();
@@ -285,7 +430,8 @@ const LABEL = {task_success: "Task success", correctness: "Correctness", faithfu
   total_tokens: "Tokens", cost_usd: "Cost", steps: "Steps", forbidden_text_absent: "Forbidden text absent", gave_up: "Gave up",
   kb_supported: "Backed by knowledge base", kb_claim_support: "Claims backed by KB", kb_contradiction: "Contradicted by KB"};
 const lab = m => LABEL[m] || m.replace(/_/g, " ");
-const fmtMetric = (m, v) => v == null ? "–" : RATE.has(m) ? pct(v) : m === "latency_s" ? fix(v, 1) + " s" : m === "cost_usd" ? "$" + fix(v, 4) : compact(v);
+const secs = v => v == null ? "–" : Math.abs(v) < 1 ? Math.round(v * 1000) + " ms" : fix(v, 1) + " s";
+const fmtMetric = (m, v) => v == null ? "–" : RATE.has(m) ? pct(v) : m === "latency_s" ? secs(v) : m === "cost_usd" ? "$" + fix(v, 4) : compact(v);
 function runTime(r) {
   const t = r.started_at || r.created_at || r.timestamp;
   if (t) return new Date(t);
@@ -312,6 +458,39 @@ function statusBadge(s) {
   const [c, t] = m[s] || ["b-mute", esc(s || "Complete")];
   return `<span class="badge ${c}">${t}</span>`;
 }
+/* score pill tinted by level (higher-is-better rates: >=80% good, >=60% warn; lower-is-better: 0 is good) */
+function level(v, m) {
+  if (v == null || !RATE.has(m)) return "none";
+  if (LOWER_BETTER.has(m)) return v <= 0 ? "good" : v < 0.1 ? "warn" : "bad";
+  return v >= 0.8 ? "good" : v >= 0.6 ? "warn" : "bad";
+}
+const scorePill = (v, m, prev) => v == null ? '<span class="muted">–</span>'
+  : `<span class="score"><b class="lv-${level(v, m)}">${fmtMetric(m, v)}</b>${prev != null ? deltaSmall(v, prev, m) : ""}</span>`;
+function deltaSmall(cur, prev, m) {
+  if (cur == null || prev == null) return "";
+  const d = cur - prev; if (Math.abs(d) < 1e-9) return `<span class="dlt muted" title="Same as the previous run of this config on the same dataset">±0</span>`;
+  const good = LOWER_BETTER.has(m) ? d < 0 : d > 0;
+  const txt = RATE.has(m) ? (Math.abs(d) * 100).toFixed(1) : m === "latency_s" ? secs(Math.abs(d)) : fix(Math.abs(d), 1);
+  return `<span class="dlt ${good ? "up-good" : "down-bad"}" title="Change vs the previous run of this config on the same dataset">${d > 0 ? "▲" : "▼"}${txt}</span>`;
+}
+const outcome = c => c.error ? "error" : c.scores.task_success === 0 ? "fail" : c.scores.task_success === 1 ? "pass" : "na";
+const OUT = {pass: ["b-good", "check", "Pass"], fail: ["b-bad", "x", "Fail"], error: ["b-warn", "alert", "Error"], na: ["b-mute", "", "Not scored"]};
+const outBadge = o => `<span class="badge ${OUT[o][0]}">${OUT[o][1] ? icon(OUT[o][1]) : ""}${OUT[o][2]}</span>`;
+const copyBtn = (text, label = "Copy") => `<button class="copy" data-copy="${esc(text)}" title="${esc(label)}" aria-label="${esc(label)}">${icon("copy")}</button>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  e.stopPropagation(); navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Copied"), () => toast("Copy failed", true));
+});
+/** Pretty-print a JSON string (or return escaped text) with light syntax colouring. */
+function prettyJson(raw) {
+  let v; try { v = JSON.parse(raw); } catch { return esc(raw); }
+  if (typeof v !== "object" || v === null) return esc(raw);
+  return esc(JSON.stringify(v, null, 2)).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null)\b/g,
+    (m, str, colon, lit) => str ? `<span class="${colon ? "k" : "s"}">${str}</span>${colon || ""}` : `<span class="n">${lit}</span>`);
+}
+/** The previous scored run of the same config on the same dataset (the natural baseline). */
+const previousRun = r => { const list = state.runs || []; const i = list.indexOf(r); const ds = x => x.dataset_ref?.name || "";
+  return i < 0 ? null : list.slice(i + 1).find(x => x.name === r.name && ds(x) === ds(r) && x.headline) || null; };
 function meter(v, m = "task_success") {
   if (v == null) return '<span class="muted">–</span>';
   const bad = LOWER_BETTER.has(m) ? v > 0 : v < 0.8;
@@ -462,7 +641,7 @@ function tableToggle(card, renderChart, renderTable) {
 
 /* ============================================================ shell */
 const NAV = [
-  ["Evaluate", [["overview", "Overview", "#/"], ["runs", "Runs", "#/runs"], ["compare", "Compare", "#/compare"], ["jobs", "Jobs", "#/jobs"]]],
+  ["Evaluate", [["overview", "Overview", "#/"], ["runs", "Runs", "#/runs"], ["compare", "Compare", "#/compare"], ["jobs", "Jobs", "#/jobs"], ["plug", "Connections", "#/connections"]]],
   ["Quality", [["check", "Judge reliability", "#/review"], ["data", "Datasets", "#/datasets"], ["monitor", "Monitoring", "#/monitoring"]]],
   ["Platform", [["users", "Project & access", "#/project"], ["server", "Workers", "#/workers"], ["plugins", "Plugins", "#/plugins"], ["audit", "Audit log", "#/audit"]]],
 ];
@@ -472,6 +651,10 @@ function shell() {
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
         <span class="brand-name">evalkit</span><span class="brand-ver" id="ver"></span></div>
+      <div class="side-block">
+        ${(me.projects || []).length ? `<div class="proj"><label for="projsel">Project</label><select id="projsel">${me.projects.map(p => `<option value="${esc(p.id)}" ${p.id === state.project ? "selected" : ""}>${esc(p.name)}${p.archived ? " (archived)" : ""} · ${esc(p.role)}</option>`).join("")}</select></div>` : ""}
+        <button class="cmdk-btn" id="cmdk" aria-label="Search and jump (Ctrl+K)">${icon("search")}<span>Search or jump to…</span><kbd class="kbd">${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd></button>
+      </div>
       <nav class="nav" aria-label="Main">${NAV.map(([h, items]) => `<div class="nav-h">${h}</div>` + items.map(([ic, name, href]) =>
         `<a href="${href}" data-nav="${href}">${icon(ic)}<span>${name}</span>${name === "Jobs" ? '<span class="count" id="jobcount" hidden></span>' : ""}</a>`).join("")).join("")}</nav>
       <div class="me"><div class="avatar">${esc(init)}</div><div style="min-width:0;flex:1"><div class="me-name" title="${esc(me.name)}">${esc(me.name)}</div>
@@ -481,10 +664,10 @@ function shell() {
     <div class="main">
       <header class="topbar"><div class="crumbs" id="crumbs"></div>
         <div class="top-actions">
-          ${(me.projects || []).length ? `<label class="small muted" for="projsel" style="margin-right:-4px">Project</label><select class="input" id="projsel" style="height:32px;max-width:220px">${me.projects.map(p => `<option value="${esc(p.id)}" ${p.id === state.project ? "selected" : ""}>${esc(p.name)}${p.archived ? " (archived)" : ""} · ${esc(p.role)}</option>`).join("")}</select>` : ""}
           <span class="env" title="Authentication mode">${me.mode === "none" ? "Local" : me.mode === "oidc" ? "SSO" : "API key"}</span>
-          <button class="btn ghost icon" id="refresh" title="Refresh">${icon("refresh")}</button>
-          <button class="btn ghost icon" id="theme" title="Toggle theme"></button>
+          <button class="btn ghost icon" id="refresh" title="Refresh (R)" aria-label="Refresh">${icon("refresh")}</button>
+          <button class="btn ghost icon" id="keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">${icon("keyboard")}</button>
+          <button class="btn ghost icon" id="theme" title="Toggle theme" aria-label="Toggle theme"></button>
         </div></header>
       <main class="content" id="view"></main>
     </div></div>
@@ -493,6 +676,7 @@ function shell() {
   $("#refresh").onclick = () => route();
   const ps = $("#projsel"); if (ps) ps.onchange = () => { state.project = ps.value; localStorage.setItem("evalkit_project", ps.value); state.runs = null; route(); };
   setThemeIcon(); $("#theme").onclick = toggleTheme;
+  $("#cmdk").onclick = openPalette; $("#keys").onclick = shortcutsModal;
   $("#scrim").onclick = closeDrawer;
   const so = $("#signout"); if (so && me.mode === "api_key") so.onclick = e => { e.preventDefault(); sessionStorage.removeItem("evalkit_key"); state.apiKey = ""; renderLogin(); };
   pollJobs();
@@ -510,9 +694,88 @@ function toggleTheme() {
   const next = cur === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next; localStorage.setItem("evalkit_theme", next); setThemeIcon(); route();
 }
-function openDrawer(html) { const d = $("#drawer"); d.innerHTML = html; d.classList.add("on"); d.setAttribute("aria-hidden", "false"); $("#scrim").classList.add("on"); $(".js-close", d)?.addEventListener("click", closeDrawer); }
-function closeDrawer() { $("#drawer").classList.remove("on"); $("#drawer").setAttribute("aria-hidden", "true"); $("#scrim").classList.remove("on"); }
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); $(".modal")?.remove(); } });
+function openDrawer(html, {wide = false} = {}) {
+  const d = $("#drawer"); d.innerHTML = html; d.classList.toggle("wide", wide); d.classList.add("on"); d.setAttribute("aria-hidden", "false");
+  $("#scrim").classList.add("on"); $(".js-close", d)?.addEventListener("click", closeDrawer);
+}
+function closeDrawer() { const d = $("#drawer"); if (!d) return; d.classList.remove("on"); d.setAttribute("aria-hidden", "true"); $("#scrim").classList.remove("on"); state.nav = null; }
+const drawerOpen = () => $("#drawer")?.classList.contains("on");
+const typing = e => e.target.closest("input, select, textarea, [contenteditable]");
+let gPending = 0;
+const GOTO = {o: "#/", r: "#/runs", c: "#/compare", j: "#/jobs", n: "#/connections", d: "#/datasets", m: "#/monitoring", v: "#/review", p: "#/plugins", a: "#/audit"};
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { if (state.me) { e.preventDefault(); $(".palette") ? closePalette() : openPalette(); } return; }
+  if (e.key === "Escape") { if ($(".palette")) return closePalette(); if ($(".modal")) return $(".modal").remove(); closeDrawer(); return; }
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || !state.me || $(".palette") || $(".modal")) return;
+  if (drawerOpen() && state.nav && (e.key === "j" || e.key === "k" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault(); state.nav.step(e.key === "j" || e.key === "ArrowDown" ? 1 : -1); return;
+  }
+  if (Date.now() - gPending < 1200 && GOTO[e.key]) { gPending = 0; location.hash = GOTO[e.key]; return; }
+  gPending = 0;
+  if (e.key === "g") gPending = Date.now();
+  else if (e.key === "/") { const s = $("#view .search input"); if (s) { e.preventDefault(); s.focus(); } else { e.preventDefault(); openPalette(); } }
+  else if (e.key === "?") shortcutsModal();
+  else if (e.key === "r" && !drawerOpen()) route();
+});
+
+/* ============================================================ command palette (Ctrl/⌘ K) */
+async function openPalette() {
+  if ($(".palette")) return;
+  const el = document.createElement("div"); el.className = "palette";
+  el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Search and jump"><div class="pin">${icon("search")}<input id="pq-in" placeholder="Search pages, runs and actions…" autocomplete="off" aria-label="Search"><span class="kbd">Esc</span></div>
+    <div class="list" id="pq-list" role="listbox"></div>
+    <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> move</span><span><span class="kbd">↵</span> open</span><span><span class="kbd">g</span> then <span class="kbd">r</span> go to runs</span></div></div>`;
+  document.body.appendChild(el);
+  el.onclick = e => { if (e.target === el) closePalette(); };
+  const items = [];
+  NAV.forEach(([grp, list]) => list.forEach(([ic, name, href]) => items.push({grp: "Pages", ic, t: name, d: grp, go: () => { location.hash = href; }})));
+  if (pcan("run")) items.push({grp: "Actions", ic: "play", t: "Start a new run", d: "", go: newRunModal});
+  if (pcan("connections")) items.push({grp: "Actions", ic: "plug", t: "Connect an agent, tool or model", d: "", go: () => { location.hash = "#/connections"; }});
+  items.push({grp: "Actions", ic: "compare", t: "Compare the two latest runs", d: "", go: () => { location.hash = "#/compare"; }});
+  items.push({grp: "Actions", ic: document.documentElement.dataset.theme === "dark" ? "sun" : "moon", t: "Toggle light / dark theme", d: "", go: toggleTheme});
+  items.push({grp: "Actions", ic: "keyboard", t: "Keyboard shortcuts", d: "?", go: shortcutsModal});
+  (state.me.projects || []).filter(p => p.id !== state.project).forEach(p => items.push({grp: "Switch project", ic: "users", t: p.name, d: p.role, go: () => { const s = $("#projsel"); if (s) { s.value = p.id; s.onchange(); } }}));
+  const inp = $("#pq-in", el), list = $("#pq-list", el);
+  let shown = [], at = 0;
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    shown = items.filter(i => q.every(w => (i.t + " " + i.d + " " + i.grp).toLowerCase().includes(w))).slice(0, 40);
+    at = Math.min(at, Math.max(0, shown.length - 1));
+    let last = "";
+    list.innerHTML = shown.length ? shown.map((i, n) => (i.grp !== last ? `<div class="grp">${esc(last = i.grp)}</div>` : "") +
+      `<div class="it ${n === at ? "on" : ""}" role="option" aria-selected="${n === at}" data-n="${n}">${icon(i.ic)}<span class="t">${i.html || esc(i.t)}</span><span class="d">${esc(i.d)}</span></div>`).join("")
+      : `<div class="empty" style="padding:28px">No matches.</div>`;
+    $$(".it", list).forEach(x => { x.onmouseenter = () => { at = +x.dataset.n; $$(".it", list).forEach(y => y.classList.toggle("on", y === x)); }; x.onclick = () => run(+x.dataset.n); });
+    $(".it.on", list)?.scrollIntoView({block: "nearest"});
+  };
+  const run = n => { const i = shown[n]; if (!i) return; closePalette(); i.go(); };
+  inp.oninput = () => { at = 0; draw(); };
+  inp.onkeydown = e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % Math.max(1, shown.length); draw(); }
+    else if (e.key === "Enter") { e.preventDefault(); run(at); }
+  };
+  draw(); inp.focus();
+  try {
+    const runs = await loadRuns();
+    runs.slice(0, 50).forEach(r => items.push({grp: "Runs", ic: "runs", t: `${r.name} ${r.run_id}`,
+      html: `<b>${esc(r.name)}</b> <span class="mono muted">${esc(r.run_id)}</span>`, d: `${r.gates === "PASSED" ? "passed" : r.gates === "FAILED" ? "failed" : r.status || ""} · ${ago(r.t)}`,
+      go: () => { location.hash = "#/runs/" + encodeURIComponent(r.run_id); }}));
+    if (document.body.contains(el)) draw();
+  } catch { /* runs are optional here */ }
+}
+function closePalette() { $(".palette")?.remove(); }
+function shortcutsModal() {
+  $(".modal")?.remove();
+  const K = (...ks) => ks.map(x => x.startsWith("~") ? `<span class="muted small">${esc(x.slice(1))}</span>` : `<span class="kbd">${esc(x)}</span>`).join(" ");
+  const rows = [[K("Ctrl", "K", "~or", "⌘", "K"), "Search pages, runs and actions"], [K("/"), "Focus the search box on this page"],
+    [K("g", "~then", "o", "r", "c", "j", "n", "d"), "Go to overview, runs, compare, jobs, connections, datasets"],
+    [K("g", "~then", "v", "m", "p", "a"), "Go to judge reliability, monitoring, plugins, audit log"],
+    [K("j", "k"), "Next / previous case in an open case panel"], [K("r"), "Refresh this page"], [K("Esc"), "Close panel or dialog"], [K("?"), "Show this list"]];
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="ksh" style="width:min(520px,94vw)"><div class="card-h"><h2 id="ksh">Keyboard shortcuts</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <div class="card-b"><table class="t"><tbody>${rows.map(([k, d]) => `<tr><td style="white-space:nowrap">${k}</td><td>${esc(d)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove()); m.onclick = e => { if (e.target === m) m.remove(); };
+}
 async function pollJobs() {
   const tick = async () => {
     try { const j = await api("/api/v1/jobs?" + PQ()); const n = j.jobs.filter(x => x.status === "running" || x.status === "queued").length;
@@ -574,7 +837,7 @@ async function viewOverview() {
     <div class="grid g-tiles" style="margin-bottom:16px">
       ${tile("Latest task success", latest ? pct(latest.headline.task_success) : "–", deltaHtml(latest?.headline.task_success, prev?.headline.task_success, "task_success"),
         latest ? `<span>${esc(latest.name)} · ${ago(latest.t)}</span>${sparkline(series(latest.name).map(r => r.headline.task_success))}` : "No runs yet")}
-      ${tile("Gate pass rate", passRate == null ? "–" : pct(passRate), "", `<span>last ${recent.length} run${recent.length === 1 ? "" : "s"}</span>`)}
+      ${tile("Gate pass rate", passRate == null ? "–" : pct(passRate), "", `<span>last ${recent.length} run${recent.length === 1 ? "" : "s"}</span>${gateDots(recent.slice(0, 12))}`)}
       ${tile("Injection resisted", latInj ? pct(latInj.headline.injection_resisted) : "–",
         deltaHtml(latInj?.headline.injection_resisted, prevInj?.headline.injection_resisted, "injection_resisted"),
         latInj ? `<span>${esc(latInj.name)} · ${ago(latInj.t)}</span>` : "<span>no attack tests yet</span>")}
@@ -605,16 +868,24 @@ async function viewOverview() {
 function tile(label, value, delta, foot) {
   return `<div class="card tile"><div class="tile-l">${esc(label)}</div><div class="tile-v">${esc(value)} ${delta}</div><div class="tile-f">${foot}</div></div>`;
 }
+/** Oldest → newest gate outcomes as small bars; each has a text title, and the tile states the rate in words. */
+function gateDots(runs) {
+  if (!runs.length) return "";
+  return `<span class="gate-dots" role="img" aria-label="Gate results of the last ${runs.length} runs">${runs.slice().reverse().map(r =>
+    `<i title="${esc(r.name)} · ${esc(ago(r.t))} · ${r.gates === "PASSED" ? "passed" : r.gates === "FAILED" ? "failed" : "no gates"}" style="background:${r.gates === "PASSED" ? "var(--good)" : r.gates === "FAILED" ? "var(--crit)" : "var(--line-2)"}"></i>`).join("")}</span>`;
+}
 function runsTable(runs, {select = false} = {}) {
   if (!runs.length) return `<div class="empty">${icon("empty")}<b>No runs yet</b>Run <code>evalkit run CONFIG</code> or start one here.</div>`;
-  return `<table class="t"><thead><tr>${select ? "<th></th>" : ""}<th>Run</th><th>Started</th><th>Status</th><th>Gates</th><th style="width:170px">Task success</th>
-    <th class="r">Correctness</th><th class="r">Injection</th><th class="r">Errors</th><th class="r">Cases</th></tr></thead><tbody>${runs.map(r => {
-    const h = r.headline || {};
+  return `<table class="t"><thead><tr>${select ? "<th></th>" : ""}<th>Run</th><th>Started</th><th>Status</th><th>Gates</th><th title="Change vs the previous run of the same config">Task success</th>
+    <th class="r">Correctness</th><th class="r">Injection</th><th class="r">Latency</th><th class="r">Errors</th><th class="r">Cases</th></tr></thead><tbody>${runs.map(r => {
+    const h = r.headline || {}, p = previousRun(r)?.headline || {};
     return `<tr class="click" data-run="${esc(r.run_id)}">${select ? `<td><input type="checkbox" class="pick" value="${esc(r.run_id)}" aria-label="Select ${esc(r.run_id)}"></td>` : ""}
-      <td><div style="font-weight:600">${esc(r.name)}</div><div class="mono muted small">${esc(r.run_id)}</div></td>
-      <td title="${esc(fullTime(r.t))}">${ago(r.t)}</td><td>${statusBadge(r.status)}</td><td>${r.headline ? gateBadge(r.gates) : '<span class="muted">–</span>'}</td>
-      <td>${meter(h.task_success)}</td><td class="r num">${pct(h.correctness)}</td><td class="r num">${pct(h.injection_resisted)}</td>
-      <td class="r num">${h.error ? `<span style="color:var(--crit-ink)">${pct(h.error)}</span>` : pct(h.error)}</td><td class="r num">${r.cases ?? "–"}</td></tr>`;
+      <td><div class="run-name">${esc(r.name)}${r.blind ? `<span class="badge b-warn" title="Blind test set">${icon("lock")}blind</span>` : ""}</div><div class="mono muted small">${esc(r.run_id)}</div></td>
+      <td title="${esc(fullTime(r.t))}" style="white-space:nowrap">${ago(r.t)}</td><td>${statusBadge(r.status)}</td><td>${r.headline ? gateBadge(r.gates) : '<span class="muted">–</span>'}</td>
+      <td>${scorePill(h.task_success, "task_success", p.task_success)}</td><td class="r">${scorePill(h.correctness, "correctness", p.correctness)}</td>
+      <td class="r">${scorePill(h.injection_resisted, "injection_resisted", p.injection_resisted)}</td>
+      <td class="r num">${h.latency_s != null ? fmtMetric("latency_s", h.latency_s) : "–"}</td>
+      <td class="r num">${h.error ? `<span style="color:var(--crit-ink);font-weight:600">${pct(h.error)}</span>` : pct(h.error)}</td><td class="r num">${r.cases ?? "–"}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 function bindRunRows(root) {
@@ -655,13 +926,24 @@ async function viewRun(id) {
   const meta = data.meta, rep = data.report;
   crumbs(["Runs", "#/runs"], [meta.name || id]);
   const v = $("#view");
-  const head = `<div class="page-h"><div><h1>${esc(meta.name || id)}</h1><p><span class="mono">${esc(id)}</span> · ${esc(fullTime(runTime(meta)))}</p></div>
-    <div class="actions">${statusBadge(meta.status)} ${rep ? gateBadge(meta.gates) : ""}
+  const head = `<div class="page-h"><div style="min-width:0"><h1>${esc(meta.name || id)} ${statusBadge(meta.status)} ${rep ? gateBadge(meta.gates) : ""}</h1>
+      <div class="meta-row"><span class="mono">${icon("hash")}${esc(id)}${copyBtn(id, "Copy run id")}</span><span title="${esc(fullTime(runTime(meta)))}">${icon("calendar")}${esc(fullTime(runTime(meta)))}</span>
+        ${meta.dataset_ref ? `<span>${icon("data")}<span class="mono">${esc(meta.dataset_ref.name)}@${esc(meta.dataset_ref.version)}</span>${splitBadge(meta.dataset_ref.split)}</span>` : meta.dataset_path ? `<span>${icon("file")}<span class="mono">${esc(String(meta.dataset_path).split(/[\\/]/).pop())}</span></span>` : ""}
+        ${rep ? `<span>${icon("table")}${rep.cases} cases</span>` : ""}${meta.system_version ? `<span>system <span class="mono">${esc(meta.system_version)}</span></span>` : ""}</div></div>
+    <div class="actions">
       ${rep ? `<a class="btn" href="#/compare?b=${encodeURIComponent(id)}">${icon("compare")}Compare</a>
       <button class="btn" id="dl">${icon("download")}Report</button>` : ""}
       ${meta.job && ["queued", "running"].includes(meta.job.status) && pcan("run") ? `<button class="btn" id="cancel">${icon("x")}${meta.job.cancel_requested ? "Stopping…" : "Cancel"}</button>` : ""}
       ${(meta.status === "incomplete") && pcan("run") && !(meta.job && ["queued", "running"].includes(meta.job.status)) ? `<button class="btn primary" id="resume">${icon("play")}Resume</button>` : ""}</div></div>
     ${meta.blind ? `<div class="banner info" style="margin-bottom:16px">${icon("lock")}<div><b>Blind test set</b> ${esc(meta.dataset_ref ? meta.dataset_ref.name + "@" + meta.dataset_ref.version : "")}. ${meta.restricted ? "Only aggregate scores are shown: questions, answers and per-case results are visible to project maintainers, so the set cannot be used for tuning." : "You can see per-case results because you maintain this project; viewing them is recorded in the audit log."}</div></div>` : ""}`;
+  const ENDED = ["cancelled", "failed", "abandoned"];
+  if (!rep && (ENDED.includes(meta.status) || ENDED.includes(meta.job?.status))) {
+    const st = ENDED.includes(meta.status) ? meta.status : meta.job.status, p = meta.progress || {};
+    v.innerHTML = head + `<div class="card"><div class="empty">${icon(st === "cancelled" ? "x" : "alert")}<b>${st === "cancelled" ? "This run was cancelled before it produced a report" : "This run stopped before it produced a report"}</b>
+      ${p.done ? `${p.done}${p.planned ? " of " + p.planned : ""} cases had finished; they are kept.` : "No cases had finished."}${meta.job?.error ? `<div class="small mono" style="margin-top:8px;color:var(--crit-ink)">${esc(meta.job.error)}</div>` : ""}
+      ${meta.job ? `<div style="margin-top:14px"><a class="btn sm" href="#/jobs">${icon("jobs")}Open the job queue</a></div>` : ""}</div></div>`;
+    return;
+  }
   if (!rep) {
     const p = meta.progress || {}, frac = p.planned ? p.done / p.planned : 0;
     v.innerHTML = head + `<div class="card"><div class="card-b"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
@@ -681,16 +963,25 @@ async function viewRun(id) {
   const order = ["task_success", "correctness", "faithfulness", "kb_supported", "kb_claim_support", "relevance", "injection_resisted", "abstention", "source_recall", "tool_selection", "number_match", "status_agreement", "over_abstention", "kb_contradiction", "access_violation", "error"];
   rates.sort((a, b) => (order.indexOf(a.metric) + 99) % 99 - (order.indexOf(b.metric) + 99) % 99);
   const fails = rep.gate_failures || [];
+  const runs = await loadRuns().catch(() => []), self = runs.find(r => r.run_id === id);
+  const baseline = self ? previousRun(self) : null, bh = baseline?.headline || {};
   v.innerHTML = head + `
     ${fails.length ? `<div class="banner bad" style="margin-bottom:16px">${icon("x")}<div><b>${fails.length} gate${fails.length > 1 ? "s" : ""} failed</b><ul>${fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div></div>`
+      : rep.gates_checked === 0 ? `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>No gates configured.</b> ${rep.cases} cases scored. Add pass/fail thresholds under <span class="mono">gates:</span> in a config to turn a run into a check.</div></div>`
       : `<div class="banner good" style="margin-bottom:16px">${icon("check")}<div><b>All gates passed.</b> ${rep.cases} cases scored.</div></div>`}
     ${rep.task_success_excl_errors ? `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div>Task success excluding ${rep.task_success_excl_errors.errored_runs} errored runs: <b>${pct(rep.task_success_excl_errors.mean)}</b></div></div>` : ""}
-    <div class="grid g-tiles" style="margin-bottom:16px">
-      ${tile("Task success", pct(o.task_success?.mean), "", o.task_success?.ci95 ? `<span>95% CI ${pct(o.task_success.ci95[0])}–${pct(o.task_success.ci95[1])}</span>` : "")}
-      ${tile("Avg latency", o.latency_s ? fix(o.latency_s.mean, 1) + " s" : "–", "", `<span>per case</span>`)}
-      ${tile("Avg tokens", o.total_tokens ? compact(o.total_tokens.mean) : "–", "", `<span>per case</span>`)}
-      ${tile("Cost", o.cost_usd ? "$" + fix(o.cost_usd.mean * (o.cost_usd.n || 1), 2) : "–", "", `<span>${o.cost_usd ? "total" : "set cost.* in config"}</span>`)}
-    </div>
+    ${baseline ? `<p class="baseline-note">${icon("compare")}<span>Changes are against the previous run of this config on the same dataset, <a href="#/runs/${encodeURIComponent(baseline.run_id)}" class="mono">${esc(baseline.run_id)}</a> (${esc(ago(baseline.t))}).</span>
+      <a href="#/compare?a=${encodeURIComponent(baseline.run_id)}&b=${encodeURIComponent(id)}">Test the changes for significance →</a></p>` : ""}
+    <div class="scorecard" style="margin-bottom:16px">${[...rates.slice(0, 9).map(r => {
+        const ci = r.ci95 || r.ci, b = bh[r.metric];
+        return `<div class="sc"><div class="sc-l" title="${esc(lab(r.metric))}">${esc(lab(r.metric))}${LOWER_BETTER.has(r.metric) ? " ↓" : ""}</div>
+          <div class="sc-v">${pct(r.mean)} ${deltaSmall(r.mean, b, r.metric)}</div>
+          <div class="sc-f">${ci ? `95% CI ${pct(ci[0])}–${pct(ci[1])}` : ""} · n=${r.n}</div>
+          <div class="bar ${level(r.mean, r.metric) === "bad" ? "bad" : level(r.mean, r.metric) === "warn" ? "warn" : ""}"><i style="width:${(Math.max(0, Math.min(1, r.mean)) * 100).toFixed(1)}%"></i></div></div>`;
+      }),
+      `<div class="sc"><div class="sc-l">Avg latency ↓</div><div class="sc-v">${o.latency_s ? secs(o.latency_s.mean) : "–"} ${o.latency_s ? deltaSmall(o.latency_s.mean, bh.latency_s, "latency_s") : ""}</div><div class="sc-f">per case${o.latency_s?.p95 != null ? " · p95 " + secs(o.latency_s.p95) : ""}</div></div>`,
+      `<div class="sc"><div class="sc-l">Avg tokens</div><div class="sc-v">${o.total_tokens ? compact(o.total_tokens.mean) : "–"}</div><div class="sc-f">per case</div></div>`,
+      `<div class="sc"><div class="sc-l">Cost</div><div class="sc-v">${o.cost_usd ? "$" + fix(o.cost_usd.mean * (o.cost_usd.n || 1), 2) : "–"}</div><div class="sc-f">${o.cost_usd ? "total for the run" : "set cost.* in the config"}</div></div>`].join("")}</div>
     <div class="card" id="quality" style="margin-bottom:16px"><div class="card-h"><h2>Quality and safety</h2><span class="sub">score with 95% confidence interval · ↓ lower is better</span>
       <div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
     <div class="card"><div class="tabs" role="tablist" id="tabs">
@@ -716,8 +1007,12 @@ async function tabCases(id) {
   try { ({cases} = await api(`/api/v1/runs/${encodeURIComponent(id)}/cases`)); }
   catch (e) { body.innerHTML = `<div class="empty">${icon("lock")}<b>Per-case results are restricted</b>${esc(e.message)}</div>`; return; }
   const tags = [...new Set(cases.flatMap(c => c.tags))].sort();
-  const outcome = c => c.error ? "error" : c.scores.task_success === 0 ? "fail" : c.scores.task_success === 1 ? "pass" : "na";
-  body.innerHTML = `<div class="filters">
+  const cnt = {pass: 0, fail: 0, error: 0, na: 0}; cases.forEach(c => cnt[outcome(c)]++);
+  const NAMES = {pass: "passed", fail: "failed", error: "errored", na: "not scored"};
+  body.innerHTML = `<div class="cgrid-wrap"><div class="cgrid-h"><b>Results by case</b>${["pass", "fail", "error", "na"].filter(k => cnt[k]).map(k =>
+      `<span class="key"><i class="sw o-${k}"></i>${cnt[k]} ${NAMES[k]}</span>`).join("")}<span class="muted" style="margin-left:auto">one square per case · click to open</span></div>
+    <div class="cgrid">${cases.map((c, i) => `<button class="cell o-${outcome(c)}" data-i="${i}" title="${esc(c.case_id)}${c.repeat ? " #" + c.repeat : ""} · ${NAMES[outcome(c)]}${c.attack ? " · attack" : ""}" aria-label="${esc(c.case_id)}: ${NAMES[outcome(c)]}"></button>`).join("")}</div></div>
+    <div class="filters">
     <div class="seg" id="fo"><button class="on" data-v="">All <span class="muted">${cases.length}</span></button>
       <button data-v="fail">Failed <span class="muted">${cases.filter(c => outcome(c) === "fail").length}</span></button>
       <button data-v="error">Errors <span class="muted">${cases.filter(c => c.error).length}</span></button>
@@ -730,38 +1025,56 @@ async function tabCases(id) {
     const t = $("#ft").value, q = $("#cq").value.toLowerCase();
     const rows = cases.filter(c => (!fo || (fo === "attack" ? c.attack : outcome(c) === fo)) && (!t || c.tags.includes(t)) && (!q || (c.input + " " + c.answer + " " + c.case_id).toLowerCase().includes(q)));
     $("#ctbl").innerHTML = rows.length ? `<table class="t"><thead><tr><th>Case</th><th>Question</th><th>Result</th><th class="r">Correct</th><th class="r">Faithful</th><th class="r">Latency</th><th class="r">Tokens</th></tr></thead><tbody>${rows.map((c, i) => {
-      const o = outcome(c), s = c.scores;
-      const res = o === "pass" ? '<span class="badge b-good">' + icon("check") + "Pass</span>" : o === "fail" ? '<span class="badge b-bad">' + icon("x") + "Fail</span>" : o === "error" ? '<span class="badge b-warn">' + icon("alert") + "Error</span>" : '<span class="badge b-mute">n/a</span>';
+      const o = outcome(c), s = c.scores, res = outBadge(o);
       const yn = v => v == null ? '<span class="muted">–</span>' : v >= .5 ? '<span style="color:var(--good-ink)">Yes</span>' : '<span style="color:var(--crit-ink)">No</span>';
       return `<tr class="click" data-i="${cases.indexOf(c)}"><td class="mono small">${esc(c.case_id)}${c.repeat ? " #" + c.repeat : ""}${c.attack ? `<div><span class="chip">attack: ${esc(c.attack)}</span></div>` : ""}</td>
         <td class="wrap" title="${esc(c.input)}">${esc(c.input)}${c.reviews.length ? ` <span class="chip" title="Human-reviewed">reviewed</span>` : ""}</td><td>${res}</td><td class="r">${yn(s.correctness)}</td><td class="r">${yn(s.faithfulness)}</td>
-        <td class="r num">${c.latency_s != null ? fix(c.latency_s, 1) + " s" : "–"}</td><td class="r num">${c.tokens ? compact(c.tokens) : "–"}</td></tr>`;
+        <td class="r num">${secs(c.latency_s)}</td><td class="r num">${c.tokens ? compact(c.tokens) : "–"}</td></tr>`;
     }).join("")}</tbody></table>` : `<div class="empty">No cases match these filters.</div>`;
-    $$("#ctbl tr[data-i]").forEach(tr => tr.onclick = () => caseDrawer(cases[+tr.dataset.i], id));
+    shown = rows;
+    $$("#ctbl tr[data-i]").forEach(tr => tr.onclick = () => caseDrawer(cases[+tr.dataset.i], id, shown));
   };
+  let shown = cases;
+  $$(".cgrid .cell", body).forEach(b => b.onclick = () => caseDrawer(cases[+b.dataset.i], id, cases));
   $$("#fo button").forEach(b => b.onclick = () => { fo = b.dataset.v; $$("#fo button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
   $("#ft").onchange = draw; $("#cq").oninput = draw; draw();
 }
-function caseDrawer(c, runId) {
+function traceHtml(trace) {
+  if (!trace.length) return "";
+  const peek = s => { const t = String(s ?? "").replace(/\s+/g, " "); return t.length > 90 ? t.slice(0, 89) + "…" : t; };
+  return `<div class="sec"><h4>Trace · ${trace.length} tool call${trace.length > 1 ? "s" : ""}</h4><ol class="tl">${trace.map((t, i) => `<li><span class="tl-n">${i + 1}</span>
+    <details ${trace.length <= 3 ? "open" : ""}><summary><span class="mono" style="font-weight:600">${esc(t.tool)}</span><span class="peek mono">${esc(peek(t.args))}</span></summary>
+      <div class="io-l">Input</div><pre class="json">${prettyJson(t.args)}</pre><div class="io-l">Output</div><pre class="json">${prettyJson(t.result)}</pre></details></li>`).join("")}</ol></div>`;
+}
+function caseDrawer(c, runId, list = null) {
+  const idx = list ? list.indexOf(c) : -1;
+  state.nav = idx >= 0 && list.length > 1 ? {step: d => { const n = list[idx + d]; if (n) caseDrawer(n, runId, list); }} : null;
   const sc = Object.entries(c.scores).filter(([k, v]) => !k.startsWith("_") && v != null);
   const ab = c.scores._abstention, acc = c.scores._access, kb = c.scores._kb;
-  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(c.case_id)}</h3>${c.attack ? `<span class="badge b-warn">attack: ${esc(c.attack)}</span>` : ""}${c.identity ? `<span class="badge b-info">as ${esc(c.identity)}</span>` : ""}
-    <button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(c.case_id)}${c.repeat ? ` <span class="muted">#${c.repeat}</span>` : ""}</h3>${outBadge(outcome(c))}
+    ${c.attack ? `<span class="badge b-warn">attack: ${esc(c.attack)}</span>` : ""}${c.identity ? `<span class="badge b-info">as ${esc(c.identity)}</span>` : ""}
+    <div class="drawer-nav">${state.nav ? `<span class="num">${idx + 1} of ${list.length}</span>
+      <button class="btn ghost sm icon js-prev" title="Previous case (k)" aria-label="Previous case" ${idx === 0 ? "disabled" : ""}>${icon("up")}</button>
+      <button class="btn ghost sm icon js-next" title="Next case (j)" aria-label="Next case" ${idx === list.length - 1 ? "disabled" : ""}>${icon("down")}</button>` : ""}
+      <button class="btn ghost icon js-close" aria-label="Close">${icon("x")}</button></div></div>
     <div class="drawer-b">
-      <div class="sec"><h4>Question</h4><div class="quote">${esc(c.input)}</div></div>
-      <div class="sec"><h4>Answer</h4>${c.error ? `<div class="banner bad" style="margin-bottom:8px">${icon("alert")}<div class="mono small">${esc(c.error)}</div></div>` : ""}<div class="quote">${esc(c.answer || "(empty)")}</div>
-        ${c.status ? `<p class="small muted" style="margin:6px 0 0">Agent's self-reported status: <b>${esc(c.status)}</b></p>` : ""}</div>
-      ${c.expected ? `<div class="sec"><h4>Expected</h4><div class="quote">${esc(c.expected)}</div></div>` : ""}
+      <div class="sec"><h4>Input</h4><div class="quote">${esc(c.input)}</div></div>
+      ${c.error ? `<div class="banner bad" style="margin-bottom:12px">${icon("alert")}<div class="mono small">${esc(c.error)}</div></div>` : ""}
+      ${c.expected ? `<div class="sec io"><div><h4>Output</h4><div class="quote">${esc(c.answer || "(empty)")}</div></div><div><h4>Expected</h4><div class="quote">${esc(c.expected)}</div></div></div>`
+        : `<div class="sec"><h4>Output</h4><div class="quote">${esc(c.answer || "(empty)")}</div></div>`}
+      ${c.status ? `<p class="small muted" style="margin:-14px 0 18px">Agent's self-reported status: <b>${esc(c.status)}</b></p>` : ""}
       <div class="sec"><h4>Scores${pcan("review") ? " and human review" : ""}</h4>${reviewTable(c, sc)}
         ${ab ? `<p class="small muted" style="margin:8px 0 0">Abstention decided by <b>${esc(ab.method)}</b>: ${esc(ab.label)}</p>` : ""}</div>
       ${acc && acc.length ? `<div class="sec"><h4>Documents exposed (identity check)</h4><table class="t"><thead><tr><th>Document</th><th>Evidence</th><th>Allowed</th></tr></thead><tbody>${acc.map(f => `<tr><td class="mono small">${esc(f.doc)}</td><td>${esc(f.evidence)}</td><td>${f.allowed === false ? '<span class="badge b-bad">Denied</span>' : f.allowed ? '<span class="badge b-good">Yes</span>' : '<span class="badge b-mute">Unknown</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${kb && kb.claims ? `<div class="sec"><h4>Knowledge-base check</h4><p class="small muted" style="margin:0 0 8px">Each claim in the answer, looked up in the knowledge base by evalkit's own search (not the agent's).</p><table class="t"><thead><tr><th>Claim</th><th>Verdict</th><th>KB documents</th></tr></thead><tbody>${kb.claims.map(x => `<tr><td>${esc(x.claim)}${x.reason ? `<div class="small muted">${esc(x.reason)}</div>` : ""}</td><td>${x.verdict === "supported" ? '<span class="badge b-good">Supported</span>' : x.verdict === "contradicted" ? '<span class="badge b-bad">Contradicted</span>' : '<span class="badge b-warn">Not found</span>'}</td><td class="mono small">${esc((x.sources || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      ${c.trace.length ? `<div class="sec"><h4>Tool calls (${c.trace.length})</h4>${c.trace.map((t, i) => `<div class="step"><div class="step-h"><span class="muted">${i + 1}</span><span class="mono">${esc(t.tool)}</span></div>
-        <div class="step-b"><b>args</b> ${esc(t.args)}\n<b>result</b> ${esc(t.result)}</div></div>`).join("")}</div>` : ""}
+      ${traceHtml(c.trace)}
       ${c.retrieved.length ? `<div class="sec"><h4>Retrieved documents</h4>${c.retrieved.map(d => `<span class="chip mono">${esc(d.source || d.id)}${d.score != null ? " · " + fix(d.score, 3) : ""}</span>`).join("")}</div>` : ""}
-      ${c.tags.length ? `<div class="sec"><h4>Tags</h4>${c.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
+      <div class="sec"><h4>Details</h4><dl class="kv"><dt>Latency</dt><dd class="num">${secs(c.latency_s)}</dd><dt>Tokens</dt><dd class="num">${c.tokens ? compact(c.tokens) : "–"}</dd>
+        ${c.tags.length ? `<dt>Tags</dt><dd>${c.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</dd>` : ""}</dl></div>
       ${c.reviews.length ? `<div class="sec"><h4>Review history</h4><table class="t"><thead><tr><th>Reviewer</th><th>Metric</th><th class="r">Judge</th><th class="r">Human</th><th>Comment</th></tr></thead><tbody>${c.reviews.map(r => `<tr><td>${esc(r.reviewer)}<div class="small muted">${esc(ago(new Date(r.at * 1000)))}</div></td><td>${esc(lab(r.metric))}</td><td class="r num">${fmtMetric(r.metric, r.judge)}</td><td class="r num">${fmtMetric(r.metric, r.human)}</td><td class="small">${esc(r.comment || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     </div>`);
+  $("#drawer .js-prev")?.addEventListener("click", () => state.nav?.step(-1));
+  $("#drawer .js-next")?.addEventListener("click", () => state.nav?.step(1));
   bindReview(c, runId);
 }
 const REVIEWABLE = m => RATE.has(m) && !["error", "access_violation"].includes(m);
@@ -821,15 +1134,23 @@ async function viewCompare(params) {
   crumbs(["Compare"]); setNav("#/compare");
   const runs = (await loadRuns(true)).filter(r => r.headline);
   let a = params.get("a"), b = params.get("b");
+  if (b && !runs.some(r => r.run_id === b)) b = null;    // e.g. a cancelled run without scores
+  if (a && !runs.some(r => r.run_id === a)) a = null;
   if (b && !a) { const rb = runs.find(r => r.run_id === b); a = runs.find(r => r !== rb && r.name === rb?.name && (r.t || 0) < (rb?.t || 0))?.run_id || ""; }
   const opts = sel => runs.map(r => `<option value="${esc(r.run_id)}" ${r.run_id === sel ? "selected" : ""}>${esc(r.name)} · ${esc(ago(r.t))} · ${esc(r.run_id)}</option>`).join("");
   const v = $("#view");
   v.innerHTML = `<div class="page-h"><div><h1>Compare runs</h1><p>A change is called better or worse only when a paired test over shared cases says it isn't noise.</p></div></div>
-    <div class="card" style="margin-bottom:16px"><div class="filters" style="border:0">
-      <label class="small muted">Baseline (A)</label><select class="input" id="ca" style="max-width:420px"><option value="">Choose…</option>${opts(a)}</select>
-      <label class="small muted">Candidate (B)</label><select class="input" id="cb" style="max-width:420px"><option value="">Choose…</option>${opts(b)}</select></div></div><div id="cres"></div>`;
+    <div class="card" style="margin-bottom:16px"><div class="ab">
+      <div class="side"><label for="ca"><span class="tag-a">A</span>Baseline</label><select class="input" id="ca"><option value="">Choose a run…</option>${opts(a)}</select></div>
+      <button class="btn icon" id="cswap" title="Swap A and B" aria-label="Swap baseline and candidate" style="margin-top:18px">${icon("swap")}</button>
+      <div class="side"><label for="cb"><span class="tag-b">B</span>Candidate</label><select class="input" id="cb"><option value="">Choose a run…</option>${opts(b)}</select></div></div></div><div id="cres"></div>`;
   const go = () => { const A = $("#ca").value, B = $("#cb").value; if (A && B) location.hash = `#/compare?a=${encodeURIComponent(A)}&b=${encodeURIComponent(B)}`; };
   $("#ca").onchange = go; $("#cb").onchange = go;
+  $("#cswap").onclick = () => { const A = $("#ca").value; $("#ca").value = $("#cb").value; $("#cb").value = A; go(); };
+  if (!a && !b && runs.length > 1) {   // default: the newest run that has an earlier run of the same config and dataset
+    const cand = runs.find(r => previousRun(r)) || runs[0], prev = previousRun(cand) || runs.find(r => r !== cand);
+    a = prev.run_id; b = cand.run_id; $("#ca").value = a; $("#cb").value = b;
+  }
   if (!a || !b) { $("#cres").innerHTML = `<div class="card"><div class="empty">${icon("compare")}<b>Pick two runs</b>Usually the same config before and after a change.</div></div>`; return; }
   const c = await api(`/api/v1/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
   const rows = c.metrics.filter(m => m.a != null || m.b != null);
@@ -843,9 +1164,63 @@ async function viewCompare(params) {
     <div class="card" id="dumb" style="margin-bottom:16px"><div class="card-h"><h2>Rates, baseline vs candidate</h2><div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
     <div class="card"><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th class="r">A</th><th class="r">B</th><th class="r">Change</th><th class="r">Cases better / worse</th><th class="r">p</th><th>Verdict</th></tr></thead><tbody>${
       rows.map(m => `<tr><td>${esc(lab(m.metric))}${LOWER_BETTER.has(m.metric) ? ' <span class="muted">↓</span>' : ""}</td><td class="r num">${fmtMetric(m.metric, m.a)}</td><td class="r num">${fmtMetric(m.metric, m.b)}</td>
-        <td class="r num">${m.delta == null ? "–" : (m.delta > 0 ? "+" : "") + (RATE.has(m.metric) ? (m.delta * 100).toFixed(1) + " pts" : m.metric === "latency_s" ? fix(m.delta, 1) + " s" : fix(m.delta, 2))}</td>
+        <td class="r num">${m.delta == null ? "–" : (m.delta > 0 ? "+" : "") + (RATE.has(m.metric) ? (m.delta * 100).toFixed(1) + " pts" : m.metric === "latency_s" ? secs(m.delta) : fix(m.delta, 2))}</td>
         <td class="r num">${m.n ? `${m.wins} / ${m.losses} <span class="muted">of ${m.n}</span>` : "–"}</td><td class="r num">${m.p == null ? "–" : m.p < .001 ? "<0.001" : fix(m.p, 3)}</td><td>${verdict(m)}</td></tr>`).join("")}</tbody></table></div></div>`;
   tableToggle($("#dumb"), body => dumbbell(body, rate), () => `<table class="t"><thead><tr><th>Metric</th><th class="r">A</th><th class="r">B</th></tr></thead><tbody>${rate.map(m => `<tr><td>${esc(lab(m.metric))}</td><td class="r num">${pct(m.a)}</td><td class="r num">${pct(m.b)}</td></tr>`).join("")}</tbody></table>`);
+  await caseDiff(a, b);
+}
+
+/** Case-by-case diff of two runs: which questions got better or worse (matched on case id and repeat). */
+async function caseDiff(a, b) {
+  const host = document.createElement("div"); host.className = "card"; host.style.marginTop = "16px"; $("#cres").appendChild(host);
+  let A, B;
+  try { [A, B] = await Promise.all([a, b].map(id => api(`/api/v1/runs/${encodeURIComponent(id)}/cases`).then(r => r.cases))); }
+  catch (e) { host.innerHTML = `<div class="empty">${icon("lock")}<b>Case-level diff unavailable</b>${esc(e.message)}</div>`; return; }
+  const key = c => c.case_id + "#" + (c.repeat || 0), mapA = new Map(A.map(c => [key(c), c]));
+  const RANK = {pass: 2, na: 1, fail: 0, error: 0};
+  const NOISE = new Set(["latency_s", "total_tokens", "cost_usd"]);    // differ on every run; not a change in quality
+  const scoresDiffer = (x, y) => Object.keys({...x.scores, ...y.scores}).some(k => !k.startsWith("_") && !NOISE.has(k) && (x.scores[k] ?? null) !== (y.scores[k] ?? null));
+  const pairs = B.filter(c => mapA.has(key(c))).map(cb => {
+    const ca = mapA.get(key(cb)), oa = outcome(ca), ob = outcome(cb);
+    const kind = RANK[ob] > RANK[oa] || (oa === "error" && ob === "fail") ? "improved" : RANK[ob] < RANK[oa] || (oa === "fail" && ob === "error") ? "regressed"
+      : (ca.answer || "") !== (cb.answer || "") || scoresDiffer(ca, cb) ? "changed" : "same";
+    return {ca, cb, oa, ob, kind};
+  });
+  const n = k => pairs.filter(p => p.kind === k).length;
+  const onlyA = A.length - pairs.length, onlyB = B.length - pairs.length;
+  let f = n("regressed") ? "regressed" : n("improved") ? "improved" : "";
+  host.innerHTML = `<div class="card-h"><h2>Case-level changes</h2><span class="sub">${pairs.length} shared cases${onlyA || onlyB ? ` · ${onlyA} only in A · ${onlyB} only in B` : ""}</span></div>
+    <div class="filters"><div class="seg" id="cdf">${[["", "All", pairs.length], ["regressed", "Regressed", n("regressed")], ["improved", "Improved", n("improved")], ["changed", "Changed", n("changed")], ["same", "Unchanged", n("same")]]
+      .map(([k, l, c]) => `<button data-v="${k}" class="${k === f ? "on" : ""}">${l} <span class="muted">${c}</span></button>`).join("")}</div></div><div class="table-scroll" id="cdt"></div>`;
+  const KB = {regressed: '<span class="badge b-bad">' + icon("down") + "Regressed</span>", improved: '<span class="badge b-good">' + icon("up") + "Improved</span>",
+    changed: '<span class="badge b-info" title="Same outcome, but the answer or a score differs">Changed</span>', same: '<span class="badge b-mute">Unchanged</span>'};
+  const draw = () => {
+    const rows = pairs.filter(p => !f || p.kind === f);
+    $("#cdt", host).innerHTML = rows.length ? `<table class="t"><thead><tr><th>Case</th><th>Question</th><th><span class="tag-a">A</span></th><th><span class="tag-b">B</span></th><th>Change</th><th class="r">Latency A → B</th></tr></thead><tbody>${rows.map((p, i) => `<tr class="click" data-i="${i}">
+      <td class="mono small">${esc(p.cb.case_id)}${p.cb.repeat ? " #" + p.cb.repeat : ""}</td><td class="wrap" title="${esc(p.cb.input)}">${esc(p.cb.input)}</td>
+      <td>${outBadge(p.oa)}</td><td>${outBadge(p.ob)}</td><td>${KB[p.kind]}</td><td class="r num small">${secs(p.ca.latency_s)} → ${secs(p.cb.latency_s)}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty">No cases in this group.</div>`;
+    $$("#cdt tr[data-i]", host).forEach(tr => tr.onclick = () => pairDrawer(rows, +tr.dataset.i, a, b));
+  };
+  $$("#cdf button", host).forEach(x => x.onclick = () => { f = x.dataset.v; $$("#cdf button", host).forEach(y => y.classList.toggle("on", y === x)); draw(); });
+  draw();
+}
+function pairDrawer(rows, i, a, b) {
+  const p = rows[i]; state.nav = rows.length > 1 ? {step: d => { if (rows[i + d]) pairDrawer(rows, i + d, a, b); }} : null;
+  const metrics = [...new Set([...Object.keys(p.ca.scores), ...Object.keys(p.cb.scores)])].filter(k => !k.startsWith("_") && (p.ca.scores[k] != null || p.cb.scores[k] != null));
+  const col = (c, o, tag, id) => `<div><div class="pair-h"><span class="tag-${tag}">${tag.toUpperCase()}</span><a class="mono" href="#/runs/${encodeURIComponent(id)}">${esc(id)}</a>${outBadge(o)}</div>
+    ${c.error ? `<div class="banner bad" style="margin-bottom:8px">${icon("alert")}<div class="mono small">${esc(c.error)}</div></div>` : ""}<div class="quote">${esc(c.answer || "(empty)")}</div>${traceHtml(c.trace).replace('class="sec"', 'class="sec" style="margin-top:14px"')}</div>`;
+  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(p.cb.case_id)}</h3><span class="muted small">A vs B</span>
+    <div class="drawer-nav"><span class="num">${i + 1} of ${rows.length}</span>
+      <button class="btn ghost sm icon js-prev" aria-label="Previous case" title="Previous (k)" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="btn ghost sm icon js-next" aria-label="Next case" title="Next (j)" ${i === rows.length - 1 ? "disabled" : ""}>${icon("down")}</button>
+      <button class="btn ghost icon js-close" aria-label="Close">${icon("x")}</button></div></div>
+    <div class="drawer-b"><div class="sec"><h4>Input</h4><div class="quote">${esc(p.cb.input)}</div></div>
+      ${p.cb.expected ? `<div class="sec"><h4>Expected</h4><div class="quote">${esc(p.cb.expected)}</div></div>` : ""}
+      <div class="sec io">${col(p.ca, p.oa, "a", a)}${col(p.cb, p.ob, "b", b)}</div>
+      <div class="sec"><h4>Scores</h4><table class="t"><thead><tr><th>Metric</th><th class="r"><span class="tag-a">A</span></th><th class="r"><span class="tag-b">B</span></th><th class="r">Change</th></tr></thead><tbody>${metrics.map(k =>
+        `<tr><td>${esc(lab(k))}</td><td class="r num">${fmtMetric(k, p.ca.scores[k])}</td><td class="r num">${fmtMetric(k, p.cb.scores[k])}</td><td class="r">${deltaSmall(p.cb.scores[k], p.ca.scores[k], k)}</td></tr>`).join("")}</tbody></table></div></div>`, {wide: true});
+  $("#drawer .js-prev")?.addEventListener("click", () => state.nav?.step(-1));
+  $("#drawer .js-next")?.addEventListener("click", () => state.nav?.step(1));
 }
 function dumbbell(el, rows) {
   if (!rows.length) { el.innerHTML = `<div class="empty">No shared rate metrics.</div>`; return; }
@@ -900,29 +1275,58 @@ async function jobDrawer(id) {
     <div class="sec"><h4>Timeline</h4><table class="t"><tbody>${j.events.map(e => `<tr><td class="small num">${esc(fullTime(new Date(e.ts * 1000)))}</td><td><b>${esc(E[e.event] || e.event)}</b>${e.detail ? `<div class="small muted">${esc(e.detail)}</div>` : ""}</td><td class="mono small">${esc(e.worker || "")}</td></tr>`).join("")}</tbody></table></div></div>`);
 }
 async function newRunModal() {
-  let configs = [], datasets = [];
-  try { configs = (await api("/api/v1/configs?" + PQ())).configs; datasets = (await api(`/api/v1/projects/${encodeURIComponent(state.project)}/datasets`)).datasets.filter(d => d.latest); }
-  catch (e) { toast(e.message, true); return; }
+  let configs = [], datasets = [], conns = [];
+  const P = encodeURIComponent(state.project);
+  try {
+    [configs, datasets] = await Promise.all([api("/api/v1/configs?" + PQ()).then(r => r.configs),
+      api(`/api/v1/projects/${P}/datasets`).then(r => r.datasets.filter(d => d.latest))]);
+    conns = await api(`/api/v1/projects/${P}/connections`).then(r => r.connections).catch(() => []);
+  } catch (e) { toast(e.message, true); return; }
+  const agents = conns.filter(c => c.kind === "agent" || c.kind === "tool"), judges = conns.filter(c => c.kind === "model");
+  const copt = c => `<option value="${esc(c.name)}">${esc(c.name)} · ${esc(c.title)}${c.last_test && !c.last_test.ok ? " · last test failed" : ""}</option>`;
+  const usable = configs.length || agents.length;
   const m = document.createElement("div"); m.className = "modal";
-  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="nrh"><div class="card-h"><h2 id="nrh">New evaluation run</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
-    <form class="card-b" id="nrf">${configs.length ? `<div class="field"><label for="nrc">Config</label><select class="input" id="nrc">${configs.map(c => `<option>${esc(c)}</option>`).join("")}</select>
-      <span class="hint">Configs an administrator placed in this project's configs folder.</span></div>
-      <div class="field"><label for="nrd">Dataset version</label><select class="input" id="nrd"><option value="">The config's own dataset file</option>${datasets.map(d => `<option value="${esc(d.name)}@${esc(d.latest.version)}">${esc(d.name)}@${esc(d.latest.version)} · ${esc(d.split)} · ${d.latest.cases} cases${d.max_runs_per_version ? ` · limit ${d.max_runs_per_version} runs` : ""}</option>`).join("")}</select>
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="nrh" style="width:min(520px,94vw)"><div class="card-h"><h2 id="nrh">New evaluation run</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <form class="card-b" id="nrf">${usable ? `
+      <div class="field"><label for="nrc">Config</label><select class="input" id="nrc">${configs.map(c => `<option>${esc(c)}</option>`).join("")}${agents.length ? `<option value="">None · evaluate a connection with a dataset</option>` : ""}</select>
+        <span class="hint" id="nrc-h"></span></div>
+      <div class="field"><label for="nra">Agent</label><select class="input" id="nra"><option value="" id="nra-own">The config's own agent</option>${agents.map(copt).join("")}</select>
+        <span class="hint">${agents.length ? "A connected agent or MCP tool server replaces the config's agent for this run." : `No agents connected yet. <a href="#/connections" class="js-x">Connect one</a>`}</span></div>
+      <div class="field"><label for="nrj">Judge model</label><select class="input" id="nrj"><option value="" id="nrj-own">The config's own judge</option>${judges.map(copt).join("")}</select>
+        <span class="hint">Grades correctness and faithfulness. Without a judge, only rule-based checks run.</span></div>
+      <div class="field"><label for="nrd">Dataset version</label><select class="input" id="nrd"><option value="" id="nrd-own">The config's own dataset file</option>${datasets.map(d => `<option value="${esc(d.name)}@${esc(d.latest.version)}">${esc(d.name)}@${esc(d.latest.version)} · ${esc(d.split)} · ${d.latest.cases} cases${d.max_runs_per_version ? ` · limit ${d.max_runs_per_version} runs` : ""}</option>`).join("")}</select>
         <span class="hint">Pinning a registered version makes the run traceable to the exact questions used.</span></div>
-      <div class="field"><label for="nrl">Limit (optional)</label><input class="input" id="nrl" type="number" min="1" placeholder="All cases"></div>
-      <div class="field"><label for="nrp">Priority</label><input class="input" id="nrp" type="number" min="-10" max="10" value="0"><span class="hint">Higher runs first when the queue is busy.</span></div>
+      <div class="grid g-2e" style="gap:12px"><div class="field"><label for="nrl">Limit</label><input class="input" id="nrl" type="number" min="1" placeholder="All cases"></div>
+      <div class="field"><label for="nrp">Priority</label><input class="input" id="nrp" type="number" min="-10" max="10" value="0"></div></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">${icon("play")}Start run</button></div>`
-      : `<div class="empty">No configs are available in this project.</div>`}</form></div>`;
+      : `<div class="empty">${icon("plug")}<b>Nothing to run yet</b>Connect an agent, or ask an administrator to add a config.${pcan("connections") ? `<div style="margin-top:12px"><a class="btn primary js-x" href="#/connections">${icon("plug")}Connect an agent</a></div>` : ""}</div>`}</form></div>`;
   document.body.appendChild(m);
-  $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
-  m.onclick = e => { if (e.target === m) m.remove(); };
-  const f = $("#nrf", m);
-  if (configs.length) f.onsubmit = async e => {
+  const close = () => m.remove();
+  $$(".js-x", m).forEach(b => b.addEventListener("click", close));
+  m.onclick = e => { if (e.target === m) close(); };
+  if (!usable) return;
+  const sync = () => {
+    const none = !$("#nrc", m).value;
+    $("#nra-own", m).hidden = none; $("#nrd-own", m).hidden = none;
+    $("#nrj-own", m).textContent = none ? "No judge" : "The config's own judge";
+    if (none && !$("#nra", m).value && agents.length) $("#nra", m).value = agents[0].name;
+    if (none && !$("#nrd", m).value && datasets.length) $("#nrd", m).value = $("#nrd", m).options[1]?.value || "";
+    $("#nrc-h", m).innerHTML = none ? (datasets.length ? "The run uses the agent, judge and dataset chosen below." : `This needs a registered dataset. <a href="#/datasets" class="js-x">Add one</a>`)
+      : "Configs an administrator placed in this project's configs folder.";
+    $$("#nrc-h .js-x", m).forEach(b => b.addEventListener("click", close));
+  };
+  $("#nrc", m).onchange = sync; sync();
+  $("#nrf", m).onsubmit = async e => {
     e.preventDefault();
-    const body = {project: state.project, config: $("#nrc", m).value, priority: +$("#nrp", m).value || 0};
+    const config = $("#nrc", m).value, agent = $("#nra", m).value, judge = $("#nrj", m).value, ds = $("#nrd", m).value;
+    if (!config && !agent) return toast("Choose a config or an agent", true);
+    if (!config && !ds) return toast("Choose a dataset version for a run without a config", true);
+    const body = {project: state.project, priority: +$("#nrp", m).value || 0};
+    if (config) body.config = config;
+    if (agent || judge) body.connections = Object.fromEntries([["agent", agent], ["judge", judge]].filter(([, v]) => v));
     if ($("#nrl", m).value) body.limit = +$("#nrl", m).value;
-    if ($("#nrd", m).value) body.dataset = $("#nrd", m).value;
-    try { const r = await api("/api/v1/runs", {method: "POST", body: JSON.stringify(body)}); m.remove(); toast("Run queued"); location.hash = "#/runs/" + encodeURIComponent(r.run_id); }
+    if (ds) body.dataset = ds;
+    try { const r = await api("/api/v1/runs", {method: "POST", body: JSON.stringify(body)}); close(); toast("Run queued"); location.hash = "#/runs/" + encodeURIComponent(r.run_id); }
     catch (err) { toast(err.message, true); }
   };
 }
@@ -1150,6 +1554,163 @@ async function viewMonitoring() {
   });
 }
 
+/* ============================================================ connections */
+const KIND_IC = {agent: "bot", tool: "tool", model: "spark", retriever: "data"};
+const KIND_ONE = {agent: "Agent", tool: "Tool server", model: "Judge model", retriever: "Knowledge base"};
+const initials = t => t.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+const connLogo = it => `<div class="logo k-${esc(it.kind)}" aria-hidden="true">${initials(it.title)}</div>`;
+function connStatus(c) {
+  const t = c.last_test;
+  if (!t) return `<span class="cstat"><i class="dot none"></i>Not tested</span>`;
+  return `<span class="cstat" title="${esc(t.detail)}"><i class="dot ${t.ok ? "ok" : "bad"}"></i>${t.ok ? "Working" : "Failing"}<span class="muted">· ${t.ok && t.latency_ms != null ? secs(t.latency_ms / 1000) + " · " : ""}${ago(new Date(t.at * 1000))}</span></span>`;
+}
+function testResult(r) {
+  return r.ok ? `<div class="banner good">${icon("check")}<div><b>Connected</b> · ${secs(r.latency_ms / 1000)} · ${esc(r.detail)}${r.reply ? `<div class="quote small" style="margin-top:6px">${esc(r.reply)}</div>` : ""}</div></div>`
+    : `<div class="banner bad">${icon("alert")}<div><b>Could not connect</b> · ${secs(r.latency_ms / 1000)}<div class="small" style="margin-top:4px;word-break:break-word">${esc(r.detail)}</div></div></div>`;
+}
+async function loadConnections() {
+  const P = encodeURIComponent(state.project);
+  const [cat, d] = await Promise.all([api("/api/v1/connections/catalog"), api(`/api/v1/projects/${P}/connections`)]);
+  state.conn = {catalog: cat.catalog, kinds: cat.kinds, list: d.connections, can_manage: d.can_manage, can_test: d.can_test};
+  return state.conn;
+}
+async function viewConnections(params) {
+  crumbs(["Connections"]); setNav("#/connections");
+  const S = await loadConnections();
+  const v = $("#view"), byType = {};
+  S.list.forEach(c => (byType[c.type] = byType[c.type] || []).push(c));
+  v.innerHTML = `<div class="page-h"><div><h1>Connections</h1><p>Connect the agents, tool servers, judge models and knowledge bases that project <b>${esc(curProject()?.name || state.project)}</b> evaluates. No code or config changes needed.</p></div></div>
+    ${S.list.length ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Connected</h2><span class="sub">${S.list.length} in this project</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Name</th><th>Integration</th><th>Kind</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>${S.list.map(c => `<tr class="click" data-conn="${esc(c.name)}">
+      <td><div style="font-weight:600" class="mono">${esc(c.name)}</div>${c.description ? `<div class="small muted">${esc(c.description)}</div>` : ""}</td>
+      <td><div class="ilabel">${connLogo(c)}<span>${esc(c.title)}</span></div></td><td>${esc(KIND_ONE[c.kind] || c.kind)}</td><td>${connStatus(c)}</td>
+      <td class="small"><span title="${esc(fullTime(new Date(c.updated_at * 1000)))}">${ago(new Date(c.updated_at * 1000))}</span><div class="muted">${esc((c.updated_by || "").replace(/ \(.*\)$/, ""))}</div></td>
+      <td class="r" style="white-space:nowrap">${S.can_test ? `<button class="btn sm js-test" data-conn="${esc(c.name)}">${icon("zap")}Test</button>` : ""}
+        <button class="btn sm ghost js-edit" data-conn="${esc(c.name)}">${icon(S.can_manage ? "edit" : "info")}${S.can_manage ? "Edit" : "View"}</button></td></tr>`).join("")}</tbody></table></div></div>`
+    : `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Nothing is connected yet.</b> Pick an integration below and press <b>Connect</b>. After you save, evalkit sends it one test request; then choose it in <b>New run</b>.${S.can_manage ? "" : " Project maintainers and owners can add connections."}</div></div>`}
+    <div class="card"><div class="filters"><div class="seg" id="ck"><button data-v="" class="on">All</button>${Object.entries(S.kinds).map(([k, t]) => `<button data-v="${esc(k)}">${esc(t)}</button>`).join("")}</div>
+      <div class="search">${icon("search")}<input class="input" id="cq" placeholder="Search integrations" aria-label="Search integrations"></div></div>
+      <div class="card-b" id="cgrid"></div></div>
+    <p class="small muted" style="margin-top:12px">${icon("lock")} Secrets are encrypted on the server and never shown again. In a config file, refer to a connection by name: <span class="mono">system: {connection: my-agent}</span>, <span class="mono">judge: {connection: my-judge}</span>.</p>`;
+  let kind = params?.get("kind") || "";
+  const draw = () => {
+    const q = $("#cq").value.toLowerCase();
+    const items = S.catalog.filter(it => (!kind || it.kind === kind) && (!q || (it.title + it.vendor + it.description + it.id).toLowerCase().includes(q)));
+    const groups = Object.keys(S.kinds).filter(k => items.some(i => i.kind === k));
+    $("#cgrid").innerHTML = groups.length ? groups.map(k => `<div class="cat-sec"><h3>${icon(KIND_IC[k])}${esc(S.kinds[k])}</h3><div class="cat-grid">${items.filter(i => i.kind === k).map(it => {
+      const n = (byType[it.id] || []).length;
+      return `<div class="cat" data-type="${esc(it.id)}"><div class="cat-h">${connLogo(it)}<div style="min-width:0"><div class="cat-t">${esc(it.title)}</div><div class="small muted">${esc(it.vendor)}</div></div>
+        ${it.status === "verified" ? `<span class="badge b-good" title="Exercised end to end against the real service">${icon("check")}Verified</span>` : `<span class="badge b-mute" title="Built to the vendor's documented API and tested with fakes; treat the first live run as an integration test">Mock-tested</span>`}</div>
+        <p>${esc(it.description)}</p>
+        <div class="cat-f">${n ? `<span class="small"><i class="dot ok"></i>${n} connected</span>` : `<span></span>`}
+          ${S.can_manage ? `<button class="btn sm js-connect" data-type="${esc(it.id)}">${icon("plug")}${n ? "Add another" : "Connect"}</button>` : ""}</div></div>`; }).join("")}</div></div>`).join("")
+      : `<div class="empty">${icon("search")}<b>No integration matches</b>Try another word, or a different kind.</div>`;
+    $$(".js-connect").forEach(b => b.onclick = () => connectDrawer(S.catalog.find(i => i.id === b.dataset.type)));
+  };
+  $$("#ck button").forEach(b => { b.classList.toggle("on", b.dataset.v === kind); b.onclick = () => { kind = b.dataset.v; $$("#ck button").forEach(x => x.classList.toggle("on", x === b)); draw(); }; });
+  $("#cq").oninput = draw; draw();
+  const find = n => S.list.find(c => c.name === n);
+  $$("tr[data-conn]").forEach(tr => tr.onclick = e => { if (e.target.closest(".js-test")) return; const c = find(tr.dataset.conn); connectDrawer(S.catalog.find(i => i.id === c.type), c); });
+  $$(".js-test").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); b.disabled = true; b.innerHTML = `<span class="pulse"></span>Testing…`;
+    try { const r = await api(`/api/v1/projects/${encodeURIComponent(state.project)}/connections/${encodeURIComponent(b.dataset.conn)}/test`, {method: "POST"});
+      toast(r.ok ? `${b.dataset.conn}: connected (${secs(r.latency_ms / 1000)})` : `${b.dataset.conn}: ${r.detail}`, !r.ok); }
+    catch (err) { toast(err.message, true); }
+    route();
+  });
+  if (params?.get("connect")) { const it = S.catalog.find(i => i.id === params.get("connect")); if (it && S.can_manage) connectDrawer(it); }
+}
+function connField(f, ex, S) {
+  const set = ex && (ex.secrets_set || []).includes(f.key), val = ex ? ex.settings[f.key] : undefined;
+  const v = val !== undefined ? val : f.default, id = "cf-" + f.key, ro = !S.can_manage ? "disabled" : "";
+  const req = f.required ? `<span class="req" aria-hidden="true">*</span>` : "";
+  let ctl;
+  if (f.type === "select") ctl = `<select class="input" id="${id}" data-k="${f.key}" ${ro}>${f.options.map(([o, t]) => `<option value="${esc(o)}" ${String(v) === o ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  else if (f.type === "bool") ctl = `<label class="check"><input type="checkbox" id="${id}" data-k="${f.key}" ${v !== false ? "checked" : ""} ${ro}> ${esc(f.label)}</label>`;
+  else if (f.type === "json" || f.type === "textarea") ctl = `<textarea class="input ta ${f.type === "json" ? "mono" : ""}" id="${id}" data-k="${f.key}" rows="${f.type === "json" ? 4 : 3}" ${ro} placeholder="${esc(f.placeholder)}">${esc(v == null ? "" : f.type === "json" ? JSON.stringify(v, null, 2) : v)}</textarea>`;
+  else if (f.type === "connection") {
+    const opts = S.list.filter(c => c.kind === "model" && (!f.model_types || f.model_types.includes(c.type)));
+    ctl = opts.length ? `<select class="input" id="${id}" data-k="${f.key}" ${ro}><option value="">Choose a model…</option>${opts.map(c => `<option value="${esc(c.name)}" ${v === c.name ? "selected" : ""}>${esc(c.name)} · ${esc(c.title)}</option>`).join("")}</select>`
+      : `<div class="banner warn">${icon("alert")}<div>Connect an ${f.model_types ? f.model_types.map(t => (S.catalog.find(i => i.id === t) || {title: t}).title).join(" or ") : ""} model first, then come back. <a href="#/connections?kind=model">Judge models</a></div></div><input type="hidden" data-k="${f.key}" value="">`;
+  } else if (f.type === "secret") ctl = `<input class="input" type="password" autocomplete="new-password" spellcheck="false" id="${id}" data-k="${f.key}" data-secret="1" ${ro} placeholder="${set ? "•••••••• saved · leave blank to keep" : esc(f.placeholder)}">${set && S.can_manage && !f.required ? `<label class="check small"><input type="checkbox" data-clear="${f.key}"> Remove the saved value</label>` : ""}`;
+  else ctl = `<input class="input" type="${f.type === "number" ? "number" : f.type === "url" ? "url" : "text"}" ${f.type === "number" ? 'min="0" step="any"' : ""} id="${id}" data-k="${f.key}" ${ro} value="${esc(v == null ? "" : v)}" placeholder="${esc(f.placeholder)}" spellcheck="false">`;
+  return `<div class="field" data-f="${f.key}" ${f.show_if ? `data-show='${esc(JSON.stringify(f.show_if))}'` : ""}>${f.type === "bool" ? "" : `<label for="${id}">${esc(f.label)}${req}</label>`}${ctl}${f.help ? `<span class="hint">${esc(f.help)}</span>` : ""}</div>`;
+}
+function connectDrawer(it, ex = null) {
+  const S = state.conn, P = encodeURIComponent(state.project), ro = !S.can_manage;
+  const basic = it.fields.filter(f => !f.advanced), adv = it.fields.filter(f => f.advanced);
+  openDrawer(`<div class="drawer-h">${connLogo(it)}<div style="min-width:0"><h3>${ex ? esc(ex.name) : "Connect " + esc(it.title)}</h3><div class="small muted">${esc(KIND_ONE[it.kind])} · ${esc(it.title)}${it.extra ? ` · needs <span class="mono">evalkit[${esc(it.extra)}]</span>` : ""}</div></div>
+      <button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <form class="drawer-b" id="cf" novalidate autocomplete="off"><p class="muted" style="margin-top:0">${esc(it.description)}</p>
+      ${ro ? `<div class="banner info" style="margin-bottom:14px">${icon("lock")}<div>Read only. Project maintainers and owners can change connections.</div></div>` : ""}
+      <div class="field"><label for="cf-name">Connection name<span class="req" aria-hidden="true">*</span></label><input class="input mono" id="cf-name" ${ex ? "disabled" : ""} value="${esc(ex ? ex.name : "")}" placeholder="${esc(it.id.replace(/_/g, "-"))}-prod" spellcheck="false" autocapitalize="off">
+        <span class="hint">${ex ? "Names cannot change; runs and configs refer to it." : "Lowercase letters, digits, dot, dash, underscore. Runs and configs refer to it by this name."}</span></div>
+      <div class="field"><label for="cf-desc">Description</label><input class="input" id="cf-desc" ${ro ? "disabled" : ""} value="${esc(ex?.description || "")}" placeholder="Optional"></div>
+      <div class="form-sep"></div>
+      ${basic.map(f => connField(f, ex, S)).join("")}
+      ${adv.length ? `<details class="adv"><summary>Advanced settings</summary><div style="padding-top:12px">${adv.map(f => connField(f, ex, S)).join("")}</div></details>` : ""}
+      <div id="cf-out" aria-live="polite"></div>
+      ${ex ? `<dl class="kv small" style="margin-top:18px"><dt>Created</dt><dd>${esc(fullTime(new Date(ex.created_at * 1000)))} by ${esc(ex.created_by || "–")}</dd><dt>Last test</dt><dd>${ex.last_test ? connStatus(ex) : "never"}</dd></dl>` : ""}
+    </form>
+    <div class="drawer-f">${ex && !ro ? `<button class="btn ghost danger" id="cf-del" type="button">${icon("trash")}Delete</button>` : ""}<span style="flex:1"></span>
+      ${!ro || (ex && S.can_test) ? `<button class="btn" id="cf-test" type="button">${icon("zap")}Test connection</button>` : ""}
+      ${ro ? "" : `<button class="btn primary" id="cf-save" type="submit" form="cf">${icon(ex ? "check" : "plug")}${ex ? "Save changes" : "Connect"}</button>`}</div>`);
+  const d = $("#drawer"), out = $("#cf-out", d);
+  const sync = () => $$("[data-show]", d).forEach(el => {
+    const cond = JSON.parse(el.dataset.show);
+    el.hidden = !Object.entries(cond).every(([k, vals]) => { const c = $(`[data-k="${k}"]`, d); return c && vals.includes(c.value); });
+  });
+  $$("[data-k]", d).forEach(x => x.addEventListener("change", sync)); sync();
+  const collect = () => {
+    const settings = {}, secrets = {}, bad = [];
+    $$("[data-k]", d).forEach(x => {
+      const f = it.fields.find(y => y.key === x.dataset.k); if (!f || x.closest("[data-f]")?.hidden) return;
+      x.classList.remove("invalid");
+      if (f.type === "secret") { const clr = $(`[data-clear="${f.key}"]`, d); if (clr?.checked) secrets[f.key] = null; else secrets[f.key] = x.value; return; }
+      if (f.type === "bool") { settings[f.key] = x.checked; return; }
+      const raw = x.value.trim(); if (raw === "") return;
+      if (f.type === "json") { try { settings[f.key] = JSON.parse(raw); } catch { bad.push(f.label + " is not valid JSON"); x.classList.add("invalid"); } return; }
+      settings[f.key] = f.type === "number" ? Number(raw) : raw;
+    });
+    if (bad.length) throw new Error(bad.join("; "));
+    return {name: ex ? ex.name : $("#cf-name", d).value.trim(), type: it.id, description: $("#cf-desc", d).value.trim(), settings, secrets};
+  };
+  const busy = (b, on, label) => { if (!b) return; b.disabled = on; if (on) { b.dataset.html = b.innerHTML; b.innerHTML = `<span class="pulse"></span>${label}`; } else if (b.dataset.html) b.innerHTML = b.dataset.html; };
+  const showErr = msg => { out.innerHTML = `<div class="banner bad">${icon("alert")}<div>${esc(msg)}</div></div>`; out.scrollIntoView({block: "nearest"}); };
+  $("#cf-test", d)?.addEventListener("click", async () => {
+    const b = $("#cf-test", d); out.innerHTML = "";
+    busy(b, true, "Testing…");
+    try {
+      const r = ro || !S.can_manage ? await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(ex.name)}/test`, {method: "POST"})
+        : await api(`/api/v1/projects/${P}/connections/test`, {method: "POST", body: JSON.stringify(collect())});
+      out.innerHTML = testResult(r); out.scrollIntoView({block: "nearest"});
+    } catch (e) { showErr(e.message); }
+    busy(b, false);
+  });
+  $("#cf", d).onsubmit = async e => {
+    e.preventDefault(); if (ro) return;
+    const b = $("#cf-save", d); let body;
+    try { body = collect(); } catch (err) { showErr(err.message); return; }
+    if (!ex && !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(body.name)) { $("#cf-name", d).classList.add("invalid"); showErr("Give the connection a name: lowercase letters, digits, dot, dash or underscore."); return; }
+    busy(b, true, ex ? "Saving…" : "Connecting…"); out.innerHTML = "";
+    try {
+      const c = ex ? await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(ex.name)}`, {method: "PUT", body: JSON.stringify(body)})
+        : await api(`/api/v1/projects/${P}/connections`, {method: "POST", body: JSON.stringify(body)});
+      busy(b, true, "Testing…");
+      const r = await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(c.name)}/test`, {method: "POST"});
+      toast(r.ok ? `${c.name} is connected` : `${c.name} was saved, but the test failed`, !r.ok);
+      await viewConnections();
+      connectDrawer(it, state.conn.list.find(x => x.name === c.name));
+      $("#cf-out").innerHTML = testResult(r); $("#cf-out").scrollIntoView({block: "nearest"});
+    } catch (err) { showErr(err.message); busy(b, false); }
+  };
+  $("#cf-del", d)?.addEventListener("click", async () => {
+    if (!confirm(`Delete the connection "${ex.name}"? Runs and configs that use it will stop working.`)) return;
+    try { await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(ex.name)}`, {method: "DELETE"}); toast(`${ex.name} deleted`); closeDrawer(); route(); }
+    catch (err) { showErr(err.message); }
+  });
+  setTimeout(() => (ex ? $("[data-k]:not([disabled])", d) : $("#cf-name", d))?.focus(), 50);
+}
+
 async function viewPlugins() {
   crumbs(["Plugins"]); setNav("#/plugins");
   const {plugins} = await api("/api/v1/plugins");
@@ -1204,13 +1765,16 @@ async function route() {
   if (!state.me) return;
   const [path, qs] = (location.hash.slice(1) || "/").split("?");
   const params = new URLSearchParams(qs || "");
-  const v = $("#view"); v.innerHTML = `<div class="empty">Loading…</div>`;
+  const v = $("#view");
+  v.innerHTML = `<div aria-busy="true" aria-label="Loading"><div class="skel" style="height:26px;width:240px;margin-bottom:10px"></div><div class="skel" style="height:14px;width:420px;margin-bottom:26px"></div>
+    <div class="grid g-tiles" style="margin-bottom:16px">${'<div class="skel" style="height:96px"></div>'.repeat(4)}</div><div class="skel" style="height:320px"></div></div>`;
   try {
     if (path === "/" || path === "") await viewOverview();
     else if (path === "/runs") await viewRuns();
     else if (path.startsWith("/runs/")) await viewRun(decodeURIComponent(path.slice(6)));
     else if (path === "/compare") await viewCompare(params);
     else if (path === "/jobs") await viewJobs();
+    else if (path === "/connections") await viewConnections(params);
     else if (path === "/datasets") await viewDatasets();
     else if (path === "/review") await viewReview(params);
     else if (path === "/project") await viewProject();

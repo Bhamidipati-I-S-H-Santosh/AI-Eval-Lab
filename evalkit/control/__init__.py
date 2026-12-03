@@ -13,14 +13,21 @@ server.yaml:
     max_attempts: 3                   # a job whose worker keeps dying is failed after this many tries
     poll_seconds: 1
   review: {threshold: 0.5, min_n: 20}
+  connections:                        # agents / tools / models saved from the dashboard (connections.py)
+    encryption_key: ${secret:evalkit-connections-key}   # required with PostgreSQL
+    allowed_hosts: ["*.corp.example", "api.openai.com"] # optional allowlist for connection URLs
+    test_timeout: 60
 """
 from __future__ import annotations
 
 import time
 from pathlib import Path
 
+import yaml
+
 from .. import __version__, audit
 from .access import DEFAULT_PROJECT, Access
+from .connections import Connections
 from .datasets import DatasetRegistry
 from .db import Database, open_database
 from .jobs import JobQueue
@@ -67,6 +74,7 @@ class Platform:
         self.access = Access(self.db)
         self.datasets = DatasetRegistry(self.db)
         self.reviews = Reviews(self.db)
+        self.connections = Connections.from_config(self.db, cfg.get("connections"), self.local_root)
         if audit_to_db and (cfg.get("audit") or {}).get("sink", "database") == "database":
             audit.configure_db(self.db)
         self.pool = WorkerPool(self.queue, self.execute, slots=w.get("slots", cfg.get("max_parallel_runs", 2)),
@@ -111,6 +119,12 @@ class Platform:
     def run_records(self) -> dict[str, dict]:
         return {r["run_id"]: r for r in self.db.query("SELECT * FROM runs")}
 
+    def _connection_overrides(self, project: str, config_file: Path) -> dict:
+        """Full plugin blocks for the config's {connection: name} references (secrets decrypted here,
+        in the worker, and never written to the run's files)."""
+        raw = yaml.safe_load(config_file.read_text(encoding="utf-8")) or {}
+        return self.connections.resolve_config(project, raw) if isinstance(raw, dict) else {}
+
     # ----- job execution -----
     def execute(self, job: dict, stop: dict, progress) -> dict:
         from .. import runner
@@ -124,6 +138,7 @@ class Platform:
             run_dir = self.local_root / rid
             if not (run_dir / "config.yaml").is_file():
                 self._pull_run(rid)
+            overrides.update(self._connection_overrides(job["project"], run_dir / "config.yaml"))
             report, run_dir = runner.run(None, resume=str(run_dir), log=log, stop=stop, on_progress=progress,
                                          overrides={k: v for k, v in overrides.items() if k != "output_dir"})
         else:
@@ -132,11 +147,18 @@ class Platform:
                 f = self.datasets.materialize(job["project"], ds["name"], ds["version"], self.local_root)
                 overrides["dataset"] = {"path": str(f)}
                 overrides["_dataset_ref"] = ds
-            report, run_dir = runner.run(str(self.config_path(job["project"], job["config"])), limit=p.get("limit"),
+            if p.get("config_text"):        # built by the server from a config and/or connections
+                path = self.local_root / "_platform" / "generated" / f"{rid}.yaml"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(p["config_text"], encoding="utf-8")
+            else:
+                path = self.config_path(job["project"], job["config"])
+            overrides.update(self._connection_overrides(job["project"], path))
+            report, run_dir = runner.run(str(path), limit=p.get("limit"),
                                          run_id=rid, overrides=overrides, log=log, stop=stop, on_progress=progress)
         if report is None:
             return {"run_id": rid, "complete": False}
-        gates = "FAILED" if report.get("gate_failures") else "PASSED"
+        gates = "FAILED" if report.get("gate_failures") else None if report.get("gates_checked") == 0 else "PASSED"
         return {"run_id": rid, "gates": gates, "complete": True}
 
     def _pull_run(self, rid: str) -> None:
@@ -167,4 +189,4 @@ class Platform:
 
 
 __all__ = ["Platform", "open_server", "server_storages", "Database", "JobQueue", "WorkerPool", "Access",
-           "DatasetRegistry", "Reviews", "DEFAULT_PROJECT"]
+           "DatasetRegistry", "Reviews", "Connections", "DEFAULT_PROJECT"]

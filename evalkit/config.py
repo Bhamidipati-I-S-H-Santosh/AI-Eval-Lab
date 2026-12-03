@@ -82,8 +82,8 @@ def validate_config(cfg: dict) -> None:
                 errors.append(f"run.{k} must be a positive integer")
     for block in ("system", "retriever", "storage"):
         b = cfg.get(block)
-        if isinstance(b, dict) and "type" not in b:
-            errors.append(f"'{block}' needs a 'type'")
+        if isinstance(b, dict) and "type" not in b and not (block != "storage" and "connection" in b):
+            errors.append(f"'{block}' needs a 'type' (or 'connection: <name>' for a saved connection)")
     gates = cfg.get("gates") or {}
     if isinstance(gates, dict):
         for m, rule in gates.items():

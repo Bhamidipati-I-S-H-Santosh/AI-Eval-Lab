@@ -59,6 +59,11 @@ def load_config(path: str | Path) -> dict:
 # ---------- setup ----------
 def build_from_config(cfg: dict, on_usage=None):
     from .config import require_settings
+    refs = [b for b in ("system", "retriever", "judge") if isinstance(cfg.get(b), dict) and "connection" in cfg[b]]
+    if refs:
+        raise ConfigError(f"{', '.join(refs)} refer(s) to a saved connection ('{cfg[refs[0]]['connection']}'). "
+                          "Connections are resolved by the evalkit server: start this run from the dashboard "
+                          "or the API, or replace the reference with a full block.")
     require_settings(cfg)                    # list every unset ${VAR} at once
     for m in cfg.get("custom_metrics", []):  # importing registers them
         import_object(m) if ":" in m else __import__(m)
@@ -405,7 +410,7 @@ def check_gates(overall: dict, gates: dict) -> list[str]:
 def write_report(run_dir: Path, cfg: dict, summary: dict, scored: list[dict], cases, failures):
     by_id = {c.id: c for c in cases}
     report = {"name": cfg.get("name", "eval"), "timestamp": datetime.now().isoformat(timespec="seconds"),
-              "cases": len(cases), "gate_failures": failures, **summary}
+              "cases": len(cases), "gate_failures": failures, "gates_checked": len(cfg.get("gates") or {}), **summary}
     (run_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     lines = [f"# Eval report: {report['name']}", "", f"- Run: {report['timestamp']}",
@@ -498,7 +503,8 @@ def print_summary(report: dict):
               f"retry with: python -m evalkit retry-errors RUN_DIR)")
     if report["flaky_cases"]:
         print(f"{'flaky cases':>22}: {len(report['flaky_cases'])}")
-    print("\nGates:", "PASSED" if not report["gate_failures"] else "FAILED")
+    print("\nGates:", "none configured" if report.get("gates_checked") == 0 else
+          "PASSED" if not report["gate_failures"] else "FAILED")
     for f in report["gate_failures"]:
         print("  ❌", f)
 
@@ -595,6 +601,9 @@ def run(config_path: str | None = None, limit: int | None = None, log=print, res
         cfg.update(overrides)
         if ds:                          # a pinned dataset version: keep the config's tags/limit
             cfg["dataset"] = {**(cfg.get("dataset") or {}), **ds}
+        if any(b in overrides for b in ("system", "retriever", "judge")):   # resolved connections
+            from . import privacy
+            cfg["_egress"] = privacy.check_egress(cfg)
     if limit:
         cfg.setdefault("dataset", {})["limit"] = limit
     local, mirror = _storages(cfg, root)

@@ -177,7 +177,7 @@ def egress_hosts(cfg: dict) -> list[tuple[str, str]]:
         prov = judge.get("provider") or "openai_compatible"
         blocks["judge"] = {**judge, "type": prov if isinstance(prov, str) else prov.get("type")}
     for comp, block in blocks.items():
-        if not isinstance(block, dict):
+        if not isinstance(block, dict) or "connection" in block:   # a saved connection: checked once resolved
             continue
         try:
             block = resolve_config(block)

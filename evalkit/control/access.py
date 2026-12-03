@@ -36,8 +36,8 @@ _PERMS = {
     "viewer": {"read"},
     "reviewer": {"read", "review"},
     "runner": {"read", "review", "run", "datasets"},
-    "maintainer": {"read", "review", "run", "datasets", "blind", "keys", "delete"},
-    "owner": {"read", "review", "run", "datasets", "blind", "keys", "delete", "members"},
+    "maintainer": {"read", "review", "run", "datasets", "blind", "keys", "delete", "connections"},
+    "owner": {"read", "review", "run", "datasets", "blind", "keys", "delete", "members", "connections"},
 }
 GLOBAL_TO_PROJECT = {"viewer": "viewer", "runner": "runner", "admin": "owner"}
 DEFAULT_PROJECT = "default"

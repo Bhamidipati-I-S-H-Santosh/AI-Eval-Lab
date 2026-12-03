@@ -122,12 +122,18 @@ python -m evalkit restore --config server.yaml --from /backups/evalkit-backup-20
 **What a backup contains:**
 
 - every control-plane table (jobs, projects, members, keys, dataset versions,
-  runs, reviews, audit trail), in a portable format;
+  runs, reviews, audit trail, connections), in a portable format;
 - every stored run file, plus per-case records for object or database storage;
 - `manifest.json`, with the SHA-256 of every file.
 
 A backup folder appears only once it is complete. `--keep N` removes older
 backups.
+
+Connection secrets are in the backup only in encrypted form. The encryption key
+is not in the backup, so keep it separately: `connections.encryption_key` (or
+`EVALKIT_CONNECTIONS_KEY`), or on a single host the file
+`<storage root>/_platform/connections.key`. Without the key, a restored
+connection keeps its settings, but its secrets must be entered again.
 
 **How restore works:**
 

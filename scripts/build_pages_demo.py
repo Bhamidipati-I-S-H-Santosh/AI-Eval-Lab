@@ -132,6 +132,21 @@ def seed(c, cases: list[dict]) -> None:
         time.sleep(1.1)                     # distinct run timestamps
 
 
+def connect(c, url: str) -> None:
+    """Connections made the way the dashboard makes them: the HR bot (tested live) and a judge model."""
+    conns = "/api/v1/projects/default/connections"
+    check(c.post(conns, json={"name": "hr-bot-api", "type": "http", "description": "HR chatbot, staging",
+                              "settings": {"url": url, "auth": "bearer", "request": {"message": "{input}"},
+                                           "answer_field": "reply.text", "trace_field": "debug.tool_calls",
+                                           "retrieved_field": "debug.sources"},
+                              "secrets": {"token": "demo-key"}}), "connection")
+    r = check(c.post(conns + "/hr-bot-api/test"), "connection test").json()
+    print("connection test:", r["ok"], r["detail"])
+    check(c.post(conns, json={"name": "groq-judge", "type": "openai_compatible", "description": "Judge for correctness",
+                              "settings": {"base_url": "https://api.groq.com/openai/v1", "model": "openai/gpt-oss-120b"},
+                              "secrets": {"api_key": "not-a-real-key"}}), "connection")
+
+
 def crawl(c) -> dict[str, object]:
     """Every GET the dashboard makes, keyed exactly as the dashboard requests it."""
     out: dict[str, object] = {}
@@ -147,7 +162,7 @@ def crawl(c) -> dict[str, object]:
             return None
 
     for p in ("/healthz", "/api/v1/me", "/api/v1/audit", "/api/v1/monitoring", "/api/v1/plugins",
-              "/api/v1/workers", "/api/v1/projects"):
+              "/api/v1/workers", "/api/v1/projects", "/api/v1/connections/catalog"):
         get(p)
     me = c.get("/api/v1/me").json()
     for proj in me["projects"]:
@@ -156,7 +171,7 @@ def crawl(c) -> dict[str, object]:
         runs = get(f"/api/v1/runs?{q}")["runs"]
         jobs = get(f"/api/v1/jobs?{q}")["jobs"]
         get(f"/api/v1/configs?{q}")
-        for path in ("", "/keys", "/agreement", "/reviews/export"):
+        for path in ("", "/keys", "/agreement", "/reviews/export", "/connections"):
             get(f"/api/v1/projects/{P}{path}")
         ids = [r["run_id"] for r in runs]
         for rid in ids:
@@ -225,6 +240,7 @@ def build(out: Path) -> None:
                "workers": {"slots": 1, "lease_seconds": 60, "poll_seconds": 0.1, "drain_seconds": 0}}
         with TestClient(create_app(cfg)) as c:
             seed(c, cases)
+            connect(c, agents[1][1])
         audit.configure_db(None)
         with TestClient(create_app(cfg, start_workers=False)) as c:     # no workers: this job stays queued
             r = check(c.post("/api/v1/runs", json={"config": "hr-bot-v1", "dataset": "hr-dev@v1"}), "run").json()

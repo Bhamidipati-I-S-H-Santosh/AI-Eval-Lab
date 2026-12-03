@@ -20,6 +20,7 @@ framework that emits OpenTelemetry traces.
 | [Models, storage, secrets, auth](integrations/platform.md) | judges and providers, where results live, secrets managers, outbound auth |
 | [OpenTelemetry](opentelemetry.md) | evaluate any agent from its traces; the OTLP receiver |
 | [Writing a plugin](plugins.md) | add an integration without touching the engine |
+| [Connections](connections.md) | connect agents, MCP tool servers, judge models and knowledge bases from the dashboard, without config files |
 
 | Operating it | |
 |---|---|

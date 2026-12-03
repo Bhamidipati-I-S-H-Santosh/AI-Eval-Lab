@@ -233,6 +233,13 @@ def get_secret(name: str, provider: str | None = None) -> str:
     return value
 
 
+def remember(value: str) -> None:
+    """Mask this value in logs and reports from now on (a secret obtained some other way)."""
+    if value and len(value) >= 6:
+        with _lock:
+            _SEEN.add(value)
+
+
 def _sub(m: re.Match) -> str:
     is_secret, ref, default = m.group(1), m.group(2), m.group(3)
     if is_secret:

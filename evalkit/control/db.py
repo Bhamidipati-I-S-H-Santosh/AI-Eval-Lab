@@ -87,6 +87,14 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             seq INTEGER PRIMARY KEY, ts TEXT NOT NULL, actor TEXT, event TEXT NOT NULL, fields TEXT NOT NULL,
             prev TEXT NOT NULL, hash TEXT NOT NULL)""",
     ]),
+    (2, "connections", [
+        """CREATE TABLE IF NOT EXISTS connections (
+            project TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, type TEXT NOT NULL, description TEXT,
+            settings TEXT NOT NULL DEFAULT '{}', secrets TEXT, secret_keys TEXT NOT NULL DEFAULT '[]',
+            created_by TEXT, created_at {REAL} NOT NULL, updated_by TEXT, updated_at {REAL},
+            last_test_at {REAL}, last_test_ok INTEGER, last_test_detail TEXT, last_test_ms {REAL},
+            PRIMARY KEY (project, name))""",
+    ]),
 ]
 
 

@@ -24,6 +24,9 @@ def test_pages_demo_build_has_every_page_the_dashboard_reads(tmp_path):
     for key in ("/healthz", "/api/v1/me", "/api/v1/audit", "/api/v1/plugins", "/api/v1/workers",
                 "/api/v1/jobs?project=default", "/api/v1/projects/default/datasets"):
         assert manifest[key]["s"] == 200, key
+    conns = {c["name"]: c for c in body("/api/v1/projects/default/connections")["connections"]}
+    assert conns["hr-bot-api"]["last_test"]["ok"] and conns["hr-bot-api"]["secrets_set"] == ["token"]
+    assert "demo-key" not in json.dumps(conns) and "not-a-real-key" not in json.dumps(conns)
 
     runs = body("/api/v1/runs?project=default")["runs"]
     assert sorted(r["status"] for r in runs) == ["cancelled", "complete", "complete", "complete"]
@@ -42,6 +45,8 @@ def test_pages_demo_build_has_every_page_the_dashboard_reads(tmp_path):
     covered = {re.sub(r"/(hr-bot-[\w-]+|default|it-helpdesk|hr-dev|hr-blind|v\d+$|[0-9a-f-]{8,})(?=/|$)", "/*", k.split("?")[0])
                for k in manifest}
     writes = {"/api/v1/runs/*/resume", "/api/v1/jobs/*/cancel", "/api/v1/projects/*/keys/*",
-              "/api/v1/projects/*/members", "/api/v1/projects/*/datasets/*/versions"}
+              "/api/v1/projects/*/members", "/api/v1/projects/*/datasets/*/versions",
+              "/api/v1/projects/*/connections/*", "/api/v1/projects/*/connections/*/test",
+              "/api/v1/projects/*/connections/test"}
     missing = {s for s in shapes if s.rstrip("/") not in covered and s not in writes}
     assert calls and not missing, missing

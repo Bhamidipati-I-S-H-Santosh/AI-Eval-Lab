@@ -40,7 +40,7 @@ from .db import Database
 
 # order matters for restore readability only (no foreign keys)
 TABLES = ["projects", "members", "api_keys", "dataset_meta", "dataset_versions", "dataset_events", "runs",
-          "jobs", "job_events", "workers", "reviews", "audit_events"]
+          "jobs", "job_events", "workers", "reviews", "audit_events", "connections"]
 _SKIP_PREFIXES = ("_platform/", "_cache/", "_ui/", "_health/", "_datasets/", "_audit/")
 
 
@@ -142,7 +142,7 @@ def verify_backup(path: str | Path) -> tuple[bool, list[str]]:
 
 def _target_empty(db: Database) -> list[str]:
     busy = []
-    for t in ("runs", "jobs", "dataset_versions", "reviews", "audit_events", "api_keys", "members"):
+    for t in ("runs", "jobs", "dataset_versions", "reviews", "audit_events", "api_keys", "members", "connections"):
         r = db.one(f"SELECT COUNT(*) AS n FROM {t}")
         if r and int(r["n"]):
             busy.append(f"{t}: {r['n']} rows")
@@ -322,7 +322,8 @@ def delete_project(plat, storage, local, pid: str, confirm: str, log=print) -> d
     with db.transaction(lock=f"project-delete:{pid}"):
         for j in jobs:
             db.execute("DELETE FROM job_events WHERE job_id = %s", (j["id"],))
-        for t in ("jobs", "runs", "reviews", "dataset_versions", "dataset_events", "dataset_meta", "members", "api_keys"):
+        for t in ("jobs", "runs", "reviews", "dataset_versions", "dataset_events", "dataset_meta", "members", "api_keys",
+                  "connections"):
             db.execute(f"DELETE FROM {_ident(t, TABLES)} WHERE project = %s", (pid,))
         db.execute("DELETE FROM projects WHERE id = %s", (pid,))
     if local is not None:
