@@ -324,7 +324,8 @@ def score_new(cfg: dict, storage, judge, state: dict, now: datetime | None = Non
                      if t.start_ns else None,
                      "service": t.service, "version": t.service_version or "unknown", "agent": t.agent_name,
                      "question": (t.question or "")[:500], "answer": (t.result.answer or "")[:1000],
-                     "error": t.result.error, "warnings": t.warnings[:3], "scores": r["scores"]})
+                     "error": t.result.error, "warnings": t.warnings[:3], "scores": r["scores"],
+                     "sources": [d.text[:600] for d in t.result.retrieved[:5]]})
         shown = ", ".join(f"{m}={v:g}" for m, v in r["scores"].items() if isinstance(v, (int, float)))
         log(f"  scored {t.trace_id[:12]} ({t.service_version or 'unknown'}): {shown}")
     old = [line for line in (storage.read_text(LIVE_KEY) or "").splitlines() if line.strip()]

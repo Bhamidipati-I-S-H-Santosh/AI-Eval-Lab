@@ -1,4 +1,4 @@
-# Operating Ponderyx
+# Operating Zenspector
 
 Running the server in production: monitoring, logs, rate limits, API-key
 lifecycle, backup and recovery, retention and data deletion. All settings go

@@ -158,6 +158,8 @@ def test_monitoring_detects_regression_between_windows(server, tmp_path):
     hist = c.get("/api/v1/monitoring", headers=h(VIEWER)).json()["windows"]
     assert len(hist) == 2 and "1.1" in hist[-1]["by_version"]
     assert "## Alerts" in (Path(w2["run_dir"]) / "report.md").read_text(encoding="utf-8")
+    runs = c.get("/api/v1/runs", headers=h(VIEWER)).json()["runs"]          # windows live on the Monitoring page,
+    assert not [r for r in runs if "monitor-" in json.dumps(r)]               # not in the runs list
 
 
 def test_live_monitoring_scores_each_conversation_once(server, monkeypatch):

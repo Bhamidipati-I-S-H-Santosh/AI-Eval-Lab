@@ -236,6 +236,7 @@ _B = [
     ("model", "anthropic", "evalkit.providers.anthropic:AnthropicProvider", "anthropic", "Anthropic Messages API", MOCK_TESTED),
     ("model", "bedrock", "evalkit.providers.bedrock:BedrockProvider", "aws", "AWS Bedrock Converse API", MOCK_TESTED),
     ("model", "vertex", "evalkit.providers.vertex:VertexProvider", "gcp", "Google Vertex AI (Gemini)", MOCK_TESTED),
+    ("model", "gemini", "evalkit.providers.gemini:GeminiProvider", "openai", "Google Gemini API (API key)", MOCK_TESTED),
     ("model", "ollama", "evalkit.providers.ollama:OllamaProvider", None, "local models via Ollama", VERIFIED),
     # storage
     ("storage", "local", "evalkit.storage.local:LocalStorage", None, "local filesystem", VERIFIED),

@@ -103,7 +103,10 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
     # ---------- helpers ----------
     def who(request: Request) -> Principal:
         session = request.scope.get("session")
-        return authn.authenticate({k.lower(): v for k, v in request.headers.items()}, session)
+        headers = {k.lower(): v for k, v in request.headers.items()}
+        if request.url.path.startswith("/gemini/") and "x-goog-api-key" in headers and "x-api-key" not in headers:
+            headers["x-api-key"] = headers["x-goog-api-key"]      # the Gemini SDK sends its key in this header
+        return authn.authenticate(headers, session)
 
     def guarded(perm: str | None = None):
         """perm: a platform permission (audit, ingest, admin) or None (any signed-in caller;
@@ -302,7 +305,8 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
             projects = {want}
         recs = plat.run_records()
         ids = sorted(set(local.list_runs()) | set(storage.list_runs()) | set(recs), reverse=True)
-        ids = [i for i in ids if not i.startswith(("_", "monitoring", "otel"))]
+        ids = [i for i in ids if not i.startswith(("_", "monitoring", "otel"))
+               and not (i.startswith("monitor-") and (local._path(i) / "monitor.json").is_file())]  # Monitoring page
         out = []
         for i in ids:
             proj = (recs.get(i) or {}).get("project", DEFAULT_PROJECT)
@@ -977,6 +981,71 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         limit = min(int(limit), 200) if limit.isdigit() else 50
         return JSONResponse({"conversations": recs[:limit], "total": len(recs)})
 
+    # ---------- model gateway: agents call Gemini through here; each conversation is scored ----------
+    @guarded("ingest")
+    async def gemini_gateway(request, p):
+        import httpx
+        from starlette.responses import StreamingResponse
+        from . import gateway as gw
+
+        def gerr(status, message, code):
+            return JSONResponse({"error": {"code": status, "message": message, "status": code}}, status_code=status)
+
+        name, rest = request.path_params["name"], request.path_params["path"]
+        try:
+            ctype, conf = plat.connections.raw(DEFAULT_PROJECT, name)
+        except KeyError:
+            return gerr(404, f"Zenspector has no connection named '{name}'. Add a Google Gemini connection "
+                             "with this name on the Connections page.", "NOT_FOUND")
+        if ctype != "gemini":
+            return gerr(400, f"connection '{name}' is not a Google Gemini connection", "INVALID_ARGUMENT")
+        body = await request.body()
+        if len(body) > max_upload:
+            return gerr(413, "request too large", "INVALID_ARGUMENT")
+        url = f"{(conf.get('base_url') or 'https://generativelanguage.googleapis.com').rstrip('/')}/{rest}"
+        params = [(k, v) for k, v in request.query_params.multi_items() if k != "key"]
+        headers = gw.upstream_headers(request.headers, conf["api_key"])
+        m = gw.GENERATE.search(rest)
+        prefix = cfg.get("traces_prefix", "otel/")
+        client = httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=15.0), follow_redirects=False)
+        start = time.time_ns()
+        try:
+            req = client.build_request(request.method, url, params=params, headers=headers, content=body)
+            up = await client.send(req, stream=True)
+        except httpx.HTTPError as e:
+            await client.aclose()
+            if m and request.method == "POST":
+                gw.record(storage, prefix, name, m.group(1), body, [], start, 502, str(e))
+            return gerr(502, f"could not reach Gemini: {type(e).__name__}", "UNAVAILABLE")
+        keep = {k: v for k, v in up.headers.items() if k.lower() in ("content-type", "retry-after")}
+        if not (m and request.method == "POST") or up.status_code >= 400:
+            data = await up.aread()
+            await up.aclose(); await client.aclose()
+            if m and request.method == "POST":
+                gw.record(storage, prefix, name, m.group(1), body, [], start, up.status_code,
+                          data.decode("utf-8", "replace"))
+            return Response(data, status_code=up.status_code, headers=keep)
+        if m.group(2) == "generateContent":
+            data = await up.aread()
+            await up.aclose(); await client.aclose()
+            try:
+                chunks = [json.loads(data)]
+            except ValueError:
+                chunks = []
+            gw.record(storage, prefix, name, m.group(1), body, chunks, start, up.status_code)
+            return Response(data, status_code=up.status_code, headers=keep)
+
+        async def relay():                      # stream: pass each piece on as it arrives, record at the end
+            buf = bytearray()
+            try:
+                async for piece in up.aiter_bytes():
+                    buf += piece
+                    yield piece
+            finally:
+                await up.aclose(); await client.aclose()
+                gw.record(storage, prefix, name, m.group(1), body, gw.parse_stream(bytes(buf)), start, up.status_code)
+        return StreamingResponse(relay(), status_code=up.status_code, headers=keep)
+
     # ---------- audit ----------
     @guarded("audit")
     async def audit_log(request, p):
@@ -1075,6 +1144,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         Route("/v1/traces", otlp_traces, methods=["POST"]),
         Route("/api/v1/monitoring", monitoring_history),
         Route("/api/v1/monitoring/live", monitoring_live),
+        Route("/gemini/{name}/{path:path}", gemini_gateway, methods=["GET", "POST"]),
         Route("/api/v1/audit", audit_log),
     ]
 

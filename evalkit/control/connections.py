@@ -104,6 +104,14 @@ def _model(ptype: str, *keys: str):
     return build
 
 
+GEMINI_BASE = "https://generativelanguage.googleapis.com"
+
+
+def _gemini(s, _r):
+    """As a judge: the gemini provider. Agents use the same key natively through the gateway, /gemini/<name>."""
+    return {"provider": {"type": "gemini", "api_key": s["api_key"], **_opt(s, "base_url")}, "model": s["model"]}
+
+
 def _plain(ptype: str, *keys: str, fixed: dict | None = None):
     def build(s, _r):
         return {"type": ptype, **(fixed or {}), **_opt(s, *keys)}
@@ -193,6 +201,13 @@ CATALOG: list[dict] = [
                   help="Groq: https://api.groq.com/openai/v1"),
                 F("api_key", "API key", "secret"), F("model", "Model", required=True, placeholder="gpt-5.4-mini")],
      "build": _model("openai_compatible", "base_url", "api_key")},
+    {"id": "gemini", "kind": "model", "title": "Google Gemini", "vendor": "Google AI Studio",
+     "description": "Gemini with an API key. Agents that use Gemini can also call it through Zenspector, "
+                    "so each conversation is scored with no code change (see the gateway lines after saving).",
+     "fields": [F("api_key", "Gemini API key", "secret", required=True, help="From aistudio.google.com"),
+                F("model", "Model", required=True, default="gemini-2.5-flash"),
+                F("base_url", "Base URL", "url", default=GEMINI_BASE, advanced=True)],
+     "build": _gemini},
     {"id": "azure_openai", "kind": "model", "title": "Azure OpenAI", "vendor": "Microsoft",
      "description": "A deployment in Azure OpenAI or Azure AI Foundry.",
      "fields": [F("azure_endpoint", "Endpoint", "url", required=True, placeholder="https://<resource>.openai.azure.com"),
@@ -538,6 +553,18 @@ class Connections:
             if k in json.loads(r.get("secret_keys") or "[]"):
                 remember(str(v))
         return entry(r["type"])["build"](values, lambda n, k: self.resolve(project, n, k, _depth + 1))
+
+    def raw(self, project: str, name: str) -> tuple[str, dict]:
+        """(type, settings with secrets decrypted) for server-side use such as the model gateway."""
+        r = self._row(project, name)
+        if not r:
+            raise KeyError(f"no connection named '{name}' in project '{project}'")
+        values = {**json.loads(r["settings"] or "{}"), **self.box.open(r["secrets"])}
+        from ..secrets import remember
+        for k in json.loads(r.get("secret_keys") or "[]"):
+            if values.get(k):
+                remember(str(values[k]))
+        return r["type"], values
 
     def resolve_config(self, project: str, cfg: dict) -> dict:
         """Blocks of a config that refer to connections -> full blocks (only the changed keys)."""

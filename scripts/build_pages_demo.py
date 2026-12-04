@@ -46,7 +46,7 @@ SHIM = """<script>
     const raw = typeof input === "string" ? input : input.url;
     if (!/^\\/(api\\/|healthz)/.test(raw)) return realFetch(input, opts);
     if ((opts.method || "GET").toUpperCase() !== "GET")
-      return json(403, {error: "This is a read-only demo of Ponderyx. Install it and run `evalkit ui` to start runs and make changes."});
+      return json(403, {error: "This is a read-only demo of Zenspector. Install it and run `evalkit ui` to start runs and make changes."});
     let key = raw; try { key = decodeURIComponent(raw); } catch { /* keep raw */ }
     const e = (await load())[key];
     if (!e) return json(404, {error: "Not included in this demo snapshot."});
