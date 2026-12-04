@@ -44,6 +44,7 @@ services:
   worker:
     image: evalkit:0.3.0
     command: ["worker", "--config", "/etc/evalkit/server.yaml"]
+    healthcheck: {disable: true}             # the image's check probes the API port; a worker serves no HTTP
     env_file: [../.env]
     environment:
       EVALKIT_DATABASE_URL: postgresql://evalkit:${EVALKIT_DB_PASSWORD}@postgres:5432/evalkit

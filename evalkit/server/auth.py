@@ -12,6 +12,7 @@ server config:
       groups_claim: groups                                       # IdP groups, for project membership
       role_map: {EvalAdmins: admin, EvalRunners: runner}         # IdP role/group -> evalkit role
       default_role: viewer                                       # signed-in users without a mapped role
+      user_roles: {"${EVALKIT_ADMIN_EMAIL}": admin}              # named users, for IdPs that send no roles (Google)
     api_keys:                                                    # for CI jobs and OTLP exporters
       "${secret:evalkit-ci-key}": {name: ci, roles: [runner], expires: 2027-06-30}
       "sha256:9f86d0...":         {name: otel-collector, roles: [ingest], expires: 2027-03-31}
@@ -78,7 +79,8 @@ class OidcVerifier:
                  client_secret: str | None = None, roles_claim: str = "roles", role_map: dict | None = None,
                  groups_claim: str = "groups",
                  default_role: str | None = None, jwks: dict | None = None, discovery: dict | None = None,
-                 name_claims: tuple = ("preferred_username", "email", "upn", "sub"), leeway: int = 60, **_):
+                 name_claims: tuple = ("preferred_username", "email", "upn", "sub"), leeway: int = 60,
+                 user_roles: dict | None = None, **_):
         import jwt  # PyJWT
         self._jwt = jwt
         self.issuer = issuer.rstrip("/")
@@ -87,6 +89,13 @@ class OidcVerifier:
         self.roles_claim, self.role_map, self.default_role = roles_claim, role_map or {}, default_role
         self.groups_claim = groups_claim
         self.name_claims, self.leeway = name_claims, leeway
+        # user -> role(s), for IdPs that send no role claim (Google); keys may be "${VAR}" references
+        from ..secrets import resolve_value
+        self.user_roles: dict[str, set] = {}
+        for user, r in (user_roles or {}).items():
+            user = resolve_value(str(user or "")).strip().lower()
+            if user:
+                self.user_roles[user] = {r} if isinstance(r, str) else set(r or [])
         self._discovery = discovery
         self._jwks = jwks
         self._jwks_at = time.time() if jwks else 0.0
@@ -130,9 +139,13 @@ class OidcVerifier:
         raw = claims.get(self.roles_claim) or []
         raw = [raw] if isinstance(raw, str) else list(raw)
         roles = {self.role_map.get(r, r) for r in raw} & set(PERMISSIONS)
+        name = next((str(claims[c]) for c in self.name_claims if claims.get(c)), "unknown")
+        if self.user_roles and claims.get("email_verified") is not False:   # never trust an unverified email
+            ids = {str(claims[c]).lower() for c in ("email", "preferred_username", "upn", "sub") if claims.get(c)}
+            for u in ids & set(self.user_roles):
+                roles |= self.user_roles[u] & set(PERMISSIONS)
         if not roles and self.default_role:
             roles = {self.default_role}
-        name = next((str(claims[c]) for c in self.name_claims if claims.get(c)), "unknown")
         g = claims.get(self.groups_claim) or []
         groups = {str(x) for x in ([g] if isinstance(g, str) else g)}
         return Principal(name=name, roles=roles, via=via, groups=groups)

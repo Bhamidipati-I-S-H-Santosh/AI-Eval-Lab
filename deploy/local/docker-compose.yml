@@ -7,6 +7,7 @@
 #   hr-bot         the demo HR chatbot (HTTP agent to evaluate)     http://hr-bot:8766/chat
 #   mcp-tools      the policy tools as an MCP server                 http://mcp-tools:8000/mcp
 #   app            the Streamlit demo of the RAG pipeline and agent  http://localhost:8501
+#   tunnel         (profile "public") a Cloudflare quick tunnel: the dashboard at a public https address
 #
 # Start everything (creates deploy/local/.env with fresh secrets, builds, seeds):
 #   python deploy/local/setup.py
@@ -68,6 +69,7 @@ services:
     <<: *evalkit
     command: ["worker", "--config", "/etc/evalkit/server.yaml"]
     pull_policy: never              # the image is built by the evalkit service
+    healthcheck: {disable: true}    # the image's check probes the API port; a worker serves no HTTP
     depends_on: {postgres: {condition: service_healthy}, evalkit: {condition: service_healthy}}
 
   otel-collector:
@@ -77,6 +79,16 @@ services:
     ports: ["127.0.0.1:4318:4318"]
     environment:
       EVALKIT_INGEST_KEY: ${EVALKIT_INGEST_KEY}
+    depends_on: [evalkit]
+    restart: unless-stopped
+
+  tunnel:                           # only with --profile public (python deploy/local/setup.py --public)
+    image: cloudflare/cloudflared:latest
+    profiles: [public]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://evalkit:8080"]   # the dashboard only, nothing else
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     depends_on: [evalkit]
     restart: unless-stopped
 

@@ -1,6 +1,6 @@
 # evalkit server for the local Docker deployment (deploy/local/docker-compose.yml).
-# Sign-in is by API key: no identity provider is needed. For SSO, see
-# deploy/examples/server.yaml (auth.mode: oidc).
+# Sign-in: API keys by default. With EVALKIT_AUTH_MODE=oidc in deploy/local/.env, people sign
+# in with Google (or another OIDC provider); API keys keep working alongside it.
 storage:
   type: local
   root: /data/runs
@@ -9,7 +9,7 @@ secrets: {type: env}
 
 configs_dir: /etc/evalkit/configs        # configs the API may start (mounted read-only)
 datasets_dir: /data/datasets
-public_url: http://localhost:8080
+public_url: ${EVALKIT_PUBLIC_URL:-http://localhost:8080}   # the tunnel's https address when public
 session_secret: ${EVALKIT_SESSION_SECRET}
 max_upload_mb: 20
 
@@ -33,7 +33,13 @@ rate_limit: {requests_per_minute: 600, failed_auth: {max: 10, window_seconds: 30
 retention: {runs_days: 90, jobs_days: 30, keep_blind_runs: true}
 
 auth:
-  mode: api_key
+  mode: ${EVALKIT_AUTH_MODE:-api_key}
+  oidc:                                  # used when mode is oidc
+    issuer: ${OIDC_ISSUER:-https://accounts.google.com}
+    client_id: ${OIDC_CLIENT_ID:-}
+    client_secret: ${OIDC_CLIENT_SECRET:-}
+    default_role: viewer                 # everyone who signs in can view; promote people in Project & access
+    user_roles: {"${EVALKIT_ADMIN_EMAIL:-}": admin}
   key_policy: {require_expiry: false, max_days: 365, warn_days: 14}
   api_keys:
     "${EVALKIT_ADMIN_KEY}": {name: admin, roles: [admin]}

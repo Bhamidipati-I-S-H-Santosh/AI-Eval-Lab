@@ -3,6 +3,7 @@
     python deploy/local/setup.py            # build, start, seed
     python deploy/local/setup.py --no-seed  # build and start only
     python deploy/local/setup.py --no-llm   # do not create model / MCP connections from the repo's .env
+    python deploy/local/setup.py --public   # also give the dashboard a public https address (Cloudflare tunnel)
 
 1. Creates deploy/local/.env with fresh random secrets (once; it is git-ignored).
 2. Builds the images and starts the stack (deploy/local/docker-compose.yml).
@@ -165,14 +166,29 @@ def seed(env: dict, use_llm: bool) -> None:
         print(f"  run {r.get('run_id', '')}: {'queued' if s == 202 else r.get('error')}")
 
 
+def tunnel_url(timeout: float = 90) -> str | None:
+    """The quick tunnel's https address, read from its log (it changes whenever the tunnel restarts)."""
+    import re
+    end = time.time() + timeout
+    while time.time() < end:
+        out = subprocess.run([docker(), "logs", "evalkit-local-tunnel-1"], capture_output=True, text=True)
+        found = re.findall(r"https://[a-z0-9-]+\.trycloudflare\.com", out.stdout + out.stderr)
+        if found:
+            return found[-1]
+        time.sleep(2)
+    return None
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--no-seed", action="store_true")
     ap.add_argument("--no-llm", action="store_true")
+    ap.add_argument("--public", action="store_true", help="publish the dashboard through a Cloudflare quick tunnel")
     a = ap.parse_args(argv)
     env = make_env()
-    compose("build")
-    compose("up", "-d")
+    profile = ["--profile", "public"] if a.public else []
+    compose(*profile, "build")
+    compose(*profile, "up", "-d")
     print("Waiting for evalkit to start...", flush=True)
     wait_healthy()
     if not a.no_seed:
@@ -182,6 +198,12 @@ def main(argv=None) -> int:
           "  Demo app    http://localhost:8501   (RAG and agent; needs LLM_* in the repository's .env)\n"
           "  OTLP traces http://localhost:4318\n"
           "Stop: docker compose -f deploy/local/docker-compose.yml down   (add -v to delete all data)")
+    if a.public:
+        url = tunnel_url()
+        print(f"\nPublic dashboard: {url or 'not found yet; see docker logs evalkit-local-tunnel-1'}\n"
+              "  Anyone with the link reaches the sign-in page; give each person or organisation a key\n"
+              "  (Project & access > API keys), or turn on Google sign-in: see deploy/local/README.md.\n"
+              "  The address changes whenever the tunnel restarts.")
     return 0
 
 

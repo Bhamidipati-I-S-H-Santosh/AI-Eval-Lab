@@ -273,3 +273,14 @@ def test_api_keys_may_be_environment_or_secret_references(monkeypatch):
     assert a.authenticate({"x-api-key": "ek-admin-reference-0123456789"}, None).name == "admin"
     with pytest.raises(AccessDeniedError):
         a.authenticate({"x-api-key": "${EVALKIT_TEST_ADMIN_KEY}"}, None)
+
+
+def test_oidc_user_roles_for_idps_without_role_claims(monkeypatch):
+    """Google sends no roles: named, verified emails get a role; everyone else the default."""
+    monkeypatch.setenv("EVALKIT_TEST_ADMIN_EMAIL", "Owner@Example.com")
+    v = OidcVerifier(issuer="https://accounts.google.com", client_id="cid", default_role="viewer",
+                     user_roles={"${EVALKIT_TEST_ADMIN_EMAIL}": "admin", "": "admin"}, jwks={"keys": []})
+    assert v.principal({"email": "owner@example.com", "email_verified": True}, "oidc").roles == {"admin"}
+    assert v.principal({"email": "owner@example.com", "email_verified": False}, "oidc").roles == {"viewer"}
+    assert v.principal({"email": "someone@gmail.com", "email_verified": True}, "oidc").roles == {"viewer"}
+    assert v.principal({"email": "owner@example.com", "roles": ["runner"]}, "oidc").roles == {"runner", "admin"}

@@ -52,6 +52,40 @@ docker compose -f deploy/local/docker-compose.yml down        # stop; data is ke
 docker compose -f deploy/local/docker-compose.yml down -v     # stop and delete all data
 ```
 
+## Make it reachable from the internet
+
+```bash
+python deploy/local/setup.py --public
+```
+
+This adds a Cloudflare quick tunnel that publishes **only the dashboard** at an
+`https://….trycloudflare.com` address (printed at the end). The demo app,
+database and internal services stay private. The address changes whenever the
+tunnel restarts, and the site is up only while this machine and Docker run; for a
+permanent address use a named Cloudflare tunnel with your own domain, or a server.
+
+Who can get in:
+
+- **API keys (default).** As admin, open **Project & access > API keys** and
+  create a key per person or per organisation: one project per organisation keeps
+  their data apart. Prefer the viewer role; runner keys can start runs that spend
+  your model quota. Keys can expire and be revoked at any time.
+- **Google sign-in.** Create a Google OAuth client (Web application) whose
+  redirect URI is `<public address>/auth/callback`, publish its consent screen,
+  then add to `deploy/local/.env`:
+
+  ```
+  EVALKIT_AUTH_MODE=oidc
+  EVALKIT_PUBLIC_URL=<public address>
+  OIDC_CLIENT_ID=...
+  OIDC_CLIENT_SECRET=...
+  EVALKIT_ADMIN_EMAIL=<your Google email>
+  ```
+
+  and restart: `docker compose -f deploy/local/docker-compose.yml up -d --force-recreate evalkit worker`.
+  Everyone who signs in starts as a viewer; you promote people in Project & access.
+  API keys keep working alongside it.
+
 ## Keep these safe
 
 - `EVALKIT_CONNECTIONS_KEY` decrypts saved connection secrets. If it is lost,
