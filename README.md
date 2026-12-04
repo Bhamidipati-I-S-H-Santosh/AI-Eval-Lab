@@ -10,7 +10,7 @@ pass/fail gates, traces and a case-by-case comparison with the previous version.
 The repo also contains the system it was first built to test: a RAG assistant
 and a tool-calling agent for a fictional company's HR, IT and expense policies.
 
-**[Live dashboard demo](https://bhamidipati-i-s-h-santosh.github.io/AI-Eval-Lab/)**: a read-only
+**[Live dashboard demo](https://bhamidipati-i-s-h-santosh.github.io/zenspector/)**: a read-only
 copy of the dashboard with real runs of a mock HR chatbot, rebuilt on every push.
 
 ## Quick start

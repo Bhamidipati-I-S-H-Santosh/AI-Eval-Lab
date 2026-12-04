@@ -20,7 +20,7 @@ OpenSearch, Azure AI Search and Vertex AI Search use plain REST and need none).
 Until the package is published to an index, install from the repository:
 
 ```bash
-pip install "zenspector[openai] @ git+https://github.com/<owner>/AI-Eval-Lab.git@v0.3.0"
+pip install "zenspector[openai] @ git+https://github.com/<owner>/zenspector.git@v0.3.0"
 # or from a checkout:
 pip install -e ".[dev]"
 ```

@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "examples"))
 
-REPO_URL = "https://github.com/Bhamidipati-I-S-H-Santosh/AI-Eval-Lab"
+REPO_URL = "https://github.com/Bhamidipati-I-S-H-Santosh/zenspector"
 
 SHIM = """<script>
 /* Read-only demo: answer the dashboard's API calls from a saved snapshot (built by scripts/build_pages_demo.py). */

@@ -16,14 +16,14 @@ metadata:
   name: zenspector-signed-release
 spec:
   images:
-    - glob: "ghcr.io/bhamidipati-i-s-h-santosh/ai-eval-lab**"
+    - glob: "ghcr.io/bhamidipati-i-s-h-santosh/zenspector**"
   authorities:
     - name: zenspector-release-workflow
       keyless:
         url: https://fulcio.sigstore.dev
         identities:
           - issuer: https://token.actions.githubusercontent.com
-            subjectRegExp: '^https://github\.com/Bhamidipati-I-S-H-Santosh/AI-Eval-Lab/\.github/workflows/supply-chain\.yml@refs/tags/v.+$'
+            subjectRegExp: '^https://github\.com/Bhamidipati-I-S-H-Santosh/zenspector/\.github/workflows/supply-chain\.yml@refs/tags/v.+$'
       ctlog:
         url: https://rekor.sigstore.dev
       attestations:

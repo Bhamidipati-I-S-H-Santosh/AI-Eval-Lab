@@ -17,7 +17,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "supply-chain.yml"
 POLICIES = ROOT / "deploy" / "policies"
 SCRIPT = ROOT / "scripts" / "supply_chain_check.py"
 BASELINE = ROOT / "scripts" / "bandit_baseline.json"
-WORKFLOW_IDENTITY = "Bhamidipati-I-S-H-Santosh/AI-Eval-Lab/.github/workflows/supply-chain.yml"
+WORKFLOW_IDENTITY = "Bhamidipati-I-S-H-Santosh/zenspector/.github/workflows/supply-chain.yml"
 
 # Write scopes a job may hold, and only in the release job.
 RELEASE_WRITES = {"packages", "id-token", "attestations"}
@@ -140,8 +140,8 @@ def test_policy_files_parse_and_pin_the_release_identity():
     assert vi["attestations"][0]["type"] == "https://cyclonedx.org/bom"
 
     # both policies cover the image name the workflow pushes (lower-cased repo)
-    assert cip["spec"]["images"][0]["glob"].startswith("ghcr.io/bhamidipati-i-s-h-santosh/ai-eval-lab")
-    assert vi["imageReferences"][0].startswith("ghcr.io/bhamidipati-i-s-h-santosh/ai-eval-lab")
+    assert cip["spec"]["images"][0]["glob"].startswith("ghcr.io/bhamidipati-i-s-h-santosh/zenspector")
+    assert vi["imageReferences"][0].startswith("ghcr.io/bhamidipati-i-s-h-santosh/zenspector")
 
 
 # ------------------------------------------------------------------ script

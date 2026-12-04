@@ -42,7 +42,7 @@ Architecture once finished:
 ## Phase 0 — Setup (30 min)
 
 ```bash
-mkdir ai-eval-lab && cd ai-eval-lab
+mkdir zenspector && cd zenspector
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
@@ -295,13 +295,13 @@ Add, using **absolute paths** to your venv's Python and the server file:
 {
   "mcpServers": {
     "northwind-policies": {
-      "command": "/Users/you/ai-eval-lab/.venv/bin/python",
-      "args": ["/Users/you/ai-eval-lab/mcp_server.py"]
+      "command": "/Users/you/zenspector/.venv/bin/python",
+      "args": ["/Users/you/zenspector/mcp_server.py"]
     }
   }
 }
 ```
-On Windows the command looks like `C:\\Users\\you\\ai-eval-lab\\.venv\\Scripts\\python.exe`.
+On Windows the command looks like `C:\\Users\\you\\zenspector\\.venv\\Scripts\\python.exe`.
 
 Restart the app fully, then ask: *"Using the northwind-policies tools, what
 can I claim for 4 nights in London?"*

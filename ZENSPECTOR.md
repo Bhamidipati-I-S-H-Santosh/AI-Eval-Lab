@@ -334,8 +334,8 @@ For the Claude desktop app, in `claude_desktop_config.json`:
 {"mcpServers": {"northwind-under-test": {
   "command": "/abs/path/.venv/bin/python",
   "args": ["-m", "zenspector.mcp_proxy", "--token", "evaltest1", "--",
-           "/abs/path/.venv/bin/python", "/abs/path/ai-eval-lab/mcp_server.py"],
-  "cwd": "/abs/path/ai-eval-lab"}}}
+           "/abs/path/.venv/bin/python", "/abs/path/zenspector/mcp_server.py"],
+  "cwd": "/abs/path/zenspector"}}}
 ```
 Then run Zenspector against that agent with `attacks: {mode: mcp, token: evaltest1}`.
 
