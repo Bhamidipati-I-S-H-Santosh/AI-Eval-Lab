@@ -161,7 +161,7 @@ def crawl(c) -> dict[str, object]:
         except ValueError:                  # text, markdown or JSON Lines
             return None
 
-    for p in ("/healthz", "/api/v1/me", "/api/v1/audit", "/api/v1/monitoring", "/api/v1/plugins",
+    for p in ("/healthz", "/api/v1/me", "/api/v1/audit", "/api/v1/monitoring", "/api/v1/monitoring/live?limit=25", "/api/v1/plugins",
               "/api/v1/workers", "/api/v1/projects", "/api/v1/connections/catalog"):
         get(p)
     me = c.get("/api/v1/me").json()

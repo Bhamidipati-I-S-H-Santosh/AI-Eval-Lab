@@ -2,6 +2,7 @@
 #
 #   evalkit        API + dashboard + job workers   http://localhost:8080
 #   worker         an extra job worker (scale with --scale worker=3)
+#   monitor        scores the conversations agents send in (POST /v1/traces), every hour
 #   postgres       evalkit's own control-plane database (not published to the host)
 #   otel-collector receives agents' OpenTelemetry traces  localhost:4318
 #   hr-bot         the demo HR chatbot (HTTP agent to evaluate)     http://hr-bot:8766/chat
@@ -71,6 +72,21 @@ services:
     pull_policy: never              # the image is built by the evalkit service
     healthcheck: {disable: true}    # the image's check probes the API port; a worker serves no HTTP
     depends_on: {postgres: {condition: service_healthy}, evalkit: {condition: service_healthy}}
+
+  monitor:                          # scores each received conversation within seconds -> dashboard Monitoring page
+    <<: *evalkit
+    pull_policy: never
+    healthcheck: {disable: true}
+    env_file:                       # the judge's model key comes from the repository's .env
+      - .env
+      - path: ../../.env
+        required: false
+    volumes:
+      - ./monitor.yaml:/etc/evalkit/monitor.yaml:ro
+      - evalkit-data:/data
+    entrypoint: ["evalkit"]
+    command: ["monitor", "/etc/evalkit/monitor.yaml", "--live"]   # + an hourly trend window
+    depends_on: {evalkit: {condition: service_healthy}}
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.111.0

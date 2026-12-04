@@ -13,6 +13,11 @@ or to storage directly. `python -m evalkit monitor CONFIG` then:
      larger than min_delta raises an alert (optionally POSTed to a webhook),
   6. lists the most frequent failure patterns (error types, failing tools).
 
+`python -m evalkit monitor CONFIG --live` also scores every conversation a few
+seconds after it arrives (monitoring/live.jsonl, the dashboard's "Latest
+conversations") and runs the window above every window_hours, reusing those
+scores so no conversation is judged twice.
+
 config:
   monitoring:
     traces_prefix: otel/
@@ -29,6 +34,7 @@ import json
 import math
 import random
 import re
+import time
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -170,16 +176,14 @@ def monitor(config_path: str, window_hours: float | None = None, now: datetime |
     sampled = [t for t in traces if rng.random() < rate]
     log(f"Monitoring window {start:%Y-%m-%d %H:%M} .. {end:%H:%M} UTC: {len(traces)} trace(s), {len(sampled)} sampled")
 
-    cases, rows = [], []
-    for t in sampled:
-        ver = t.service_version or "unknown"
-        cases.append(TestCase(id=f"trace-{t.trace_id[:16]}", input=t.question or "",
-                              tags=[f"version:{ver}"] + ([f"agent:{t.agent_name}"] if t.agent_name else []),
-                              metadata={"monitoring": True, "trace_id": t.trace_id, "model": t.model}))
-        rows.append({"case_id": cases[-1].id, "repeat": 0, "result": t.result.to_dict()})
+    cases, rows = _cases_rows(sampled)
     judge = build_judge(cfg.get("judge"))
     score_cfg = {**cfg, "metrics": [m for m in mcfg.get("metrics", MONITOR_METRICS) if m in M.REGISTRY]}
-    scored = score_rows(rows, cases, score_cfg, judge) if rows else []
+    live_scores = {r["trace_id"]: r["scores"] for r in live_records(store) if r.get("trace_id") and "scores" in r}
+    todo = [r for c, r in zip(cases, rows) if c.metadata["trace_id"] not in live_scores]
+    fresh = iter(score_rows(todo, cases, score_cfg, judge) if todo else [])     # same order as todo
+    scored = [{**r, "scores": live_scores[c.metadata["trace_id"]]} if c.metadata["trace_id"] in live_scores
+              else next(fresh) for c, r in zip(cases, rows)]
     summary = aggregate(scored, cases) if scored else {"overall": {}, "by_tag": {}, "flaky_cases": []}
 
     def window_stats(rs):
@@ -223,6 +227,146 @@ def monitor(config_path: str, window_hours: float | None = None, now: datetime |
     for a in alerts:
         log(f"  ALERT [{a['scope']}] {a['metric']}: {a['previous']} -> {a['current']} (p={a['p_value']})")
     return {**current, "run_dir": str(run_dir)}
+
+
+def _cases_rows(traces) -> tuple[list[TestCase], list[dict]]:
+    cases, rows = [], []
+    for t in traces:
+        ver = t.service_version or "unknown"
+        cases.append(TestCase(id=f"trace-{t.trace_id[:16]}", input=t.question or "",
+                              tags=[f"version:{ver}"] + ([f"agent:{t.agent_name}"] if t.agent_name else []),
+                              metadata={"monitoring": True, "trace_id": t.trace_id, "model": t.model}))
+        rows.append({"case_id": cases[-1].id, "repeat": 0, "result": t.result.to_dict()})
+    return cases, rows
+
+
+# ---------- live: each conversation scored seconds after it arrives ----------
+LIVE_KEY = "monitoring/live.jsonl"
+LIVE_STATE_KEY = "monitoring/live_state.json"
+LIVE_KEEP = 5000                       # records kept in live.jsonl
+_KEY_TIME = re.compile(r"(\d{4})/(\d{2})/(\d{2})/(\d{2})(\d{2})(\d{2})-")
+
+
+def _key_time(key: str) -> datetime | None:
+    """When the receiver stored a trace file (from its key: PREFIX/YYYY/MM/DD/HHMMSS-id.json)."""
+    m = _KEY_TIME.search(key)
+    return datetime(*map(int, m.groups()), tzinfo=timezone.utc) if m else None
+
+
+def live_records(storage) -> list[dict]:
+    out = []
+    for line in (storage.read_text(LIVE_KEY) or "").splitlines():
+        if line.strip():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+    return out
+
+
+def score_new(cfg: dict, storage, judge, state: dict, now: datetime | None = None, settle_s: float = 2.0,
+              backlog_hours: float = 1.0, log=print) -> list[dict]:
+    """Score the trace files received since the last call and append one record per conversation
+    to monitoring/live.jsonl. `state` ({"keys": {file key: [trace ids]}}) is updated in place."""
+    from .runner import score_rows
+    mcfg = cfg.get("monitoring") or {}
+    prefix = mcfg.get("traces_prefix", "otel/")
+    now = now or datetime.now(timezone.utc)
+    seen = state.setdefault("keys", {})
+    first = not state.get("started")
+    state["started"] = True
+    new, spans = [], []
+    for k in sorted(_window_keys(storage, prefix, now - timedelta(days=1), now)):
+        if k in seen:
+            continue
+        at = _key_time(k)
+        age = (now - at).total_seconds() if at else 1e9
+        if age < settle_s:
+            continue                                  # just arrived: let the receiver finish writing it
+        if first and age > backlog_hours * 3600:
+            seen[k] = []                              # first start: older traffic belongs to past windows
+            continue
+        try:
+            got = parse_otlp(storage.read_text(k) or "")
+        except ValueError:
+            if age < 30:
+                continue                              # possibly still being written; try again
+            log(f"  ! skipping unreadable trace file {k}")
+            seen[k] = []
+            continue
+        seen[k] = sorted({s.trace_id for s in got})
+        new.append(k)
+        spans += got
+    for k in [k for k, at in ((k, _key_time(k)) for k in seen) if at and now - at > timedelta(days=2)]:
+        del seen[k]
+    if not spans:
+        return []
+    # a conversation whose spans came in several exports: score it whole, with the earlier ones
+    ids, fresh = {s.trace_id for s in spans}, set(new)
+    for k, tids in list(seen.items()):
+        if k not in fresh and ids.intersection(tids):
+            try:
+                spans += [s for s in parse_otlp(storage.read_text(k) or "") if s.trace_id in ids]
+            except ValueError:
+                pass
+    rate = float(mcfg.get("sample_rate", 1.0))
+    traces = [t for t in normalize_spans(spans) if rate >= 1 or random.Random(t.trace_id).random() < rate]
+    if not traces:
+        return []
+    cases, rows = _cases_rows(traces)
+    score_cfg = {**cfg, "metrics": [m for m in mcfg.get("metrics", MONITOR_METRICS) if m in M.REGISTRY]}
+    scored = score_rows(rows, cases, score_cfg, judge)
+    stamp = now.isoformat(timespec="seconds")
+    recs = []
+    for t, r in zip(traces, scored):
+        recs.append({"at": stamp, "trace_id": t.trace_id,
+                     "started": datetime.fromtimestamp(t.start_ns / 1e9, timezone.utc).isoformat(timespec="seconds")
+                     if t.start_ns else None,
+                     "service": t.service, "version": t.service_version or "unknown", "agent": t.agent_name,
+                     "question": (t.question or "")[:500], "answer": (t.result.answer or "")[:1000],
+                     "error": t.result.error, "warnings": t.warnings[:3], "scores": r["scores"]})
+        shown = ", ".join(f"{m}={v:g}" for m, v in r["scores"].items() if isinstance(v, (int, float)))
+        log(f"  scored {t.trace_id[:12]} ({t.service_version or 'unknown'}): {shown}")
+    old = [line for line in (storage.read_text(LIVE_KEY) or "").splitlines() if line.strip()]
+    lines = (old + [json.dumps(r, ensure_ascii=False) for r in recs])[-LIVE_KEEP:]
+    storage.write_text(LIVE_KEY, "\n".join(lines) + "\n")
+    return recs
+
+
+def live(config_path: str, interval: float = 3.0, log=print, once: bool = False) -> None:
+    """Score each conversation seconds after it arrives; run the trend window every window_hours."""
+    from .judge import build_judge
+    from .runner import _storages, load_config
+    cfg = load_config(config_path)
+    mcfg = cfg.get("monitoring") or {}
+    local, mirror = _storages(cfg)
+    store = mirror or local
+    judge = build_judge(cfg.get("judge"))
+    hours = float(mcfg.get("window_hours", 24))
+    try:
+        state = json.loads(store.read_text(LIVE_STATE_KEY) or "{}")
+    except ValueError:
+        state = {}
+    last = [json.loads(line) for line in (store.read_text("monitoring/history.jsonl") or "").splitlines() if line.strip()]
+    next_window = (datetime.fromisoformat(last[-1]["window_end"]) + timedelta(hours=hours)) if last \
+        else datetime.now(timezone.utc) + timedelta(hours=hours)
+    log(f"Live monitoring: checking for new conversations every {interval:g} s; "
+        f"trend window every {hours:g} h (next {next_window:%H:%M} UTC)")
+    while True:
+        try:
+            before = json.dumps(state, sort_keys=True)
+            score_new(cfg, store, judge, state, log=log)
+            if json.dumps(state, sort_keys=True) != before:
+                store.write_text(LIVE_STATE_KEY, json.dumps(state))
+            if datetime.now(timezone.utc) >= next_window:
+                res = monitor(config_path, log=log)
+                log(f"Window: {res['n']} conversation(s) scored, {len(res['alerts'])} alert(s)")
+                next_window = datetime.now(timezone.utc) + timedelta(hours=hours)
+        except Exception as e:  # noqa: BLE001 - keep watching; the next cycle retries
+            log(f"  ! {type(e).__name__}: {e}")
+        if once:
+            return
+        time.sleep(interval)
 
 
 class AgentResultView:

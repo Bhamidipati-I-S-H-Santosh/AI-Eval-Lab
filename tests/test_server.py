@@ -160,6 +160,50 @@ def test_monitoring_detects_regression_between_windows(server, tmp_path):
     assert "## Alerts" in (Path(w2["run_dir"]) / "report.md").read_text(encoding="utf-8")
 
 
+def test_live_monitoring_scores_each_conversation_once(server, monkeypatch):
+    from evalkit import monitor as mon, runner
+    c, app, root = server
+    cfg_path = root / "live.yaml"         # same storage as the server; its own trace prefix
+    cfg_path.write_text(yaml.safe_dump({"name": "live", "storage": {"type": "local", "root": str(root / "runs")},
+                                        "system": {"type": "python", "target": "tests.test_server:echo_agent"},
+                                        "monitoring": {"window_hours": 1, "traces_prefix": "otel-live/",
+                                                       "metrics": ["error", "latency_s"]}}), encoding="utf-8")
+    store = app.state.storage
+    cfg = runner.load_config(str(cfg_path))
+    now = datetime.now(timezone.utc)
+    state: dict = {}
+    mon.ingest(store, _trace(901, "2.0"), prefix="otel-live/")
+    mon.ingest(store, _trace(902, "2.0", error=True), prefix="otel-live/")
+    assert mon.score_new(cfg, store, None, state, now=now, log=lambda *a: None) == []      # still settling
+    recs = mon.score_new(cfg, store, None, state, now=now + timedelta(seconds=3), log=lambda *a: None)
+    assert {r["question"] for r in recs} == {"question 901", "question 902"}
+    by_q = {r["question"]: r for r in recs}
+    assert by_q["question 901"]["scores"]["error"] == 0.0 and by_q["question 902"]["scores"]["error"] == 1.0
+    assert by_q["question 901"]["answer"] == "answer 901" and by_q["question 901"]["version"] == "2.0"
+    # nothing new: nothing scored again
+    assert mon.score_new(cfg, store, None, state, now=now + timedelta(seconds=6), log=lambda *a: None) == []
+
+    # a late child span of conversation 901: the whole conversation is scored again, and the API keeps the newest
+    child = _trace(901, "2.0")
+    span = child["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+    span.update(spanId=f"{999:016x}", parentSpanId=f"{902:016x}", name="retrieve")
+    mon.ingest(store, child, prefix="otel-live/")
+    again = mon.score_new(cfg, store, None, state, now=now + timedelta(seconds=9), log=lambda *a: None)
+    assert [r["trace_id"] for r in again] == [f"{901:032x}"] and again[0]["question"] == "question 901"
+
+    # the hourly window reuses the live scores: no conversation is judged twice
+    calls = []
+    real = runner.score_rows
+    monkeypatch.setattr(runner, "score_rows", lambda rows, *a, **k: calls.append(len(rows)) or real(rows, *a, **k))
+    w = mon.monitor(str(cfg_path), now=now + timedelta(seconds=10), log=lambda *a: None)
+    assert w["n"] == 2 and w["overall"]["error"]["mean"] == 0.5 and calls == []
+
+    # the dashboard: newest first, one row per conversation (the re-scored one replaces its first score)
+    d = c.get("/api/v1/monitoring/live?limit=10", headers=h(VIEWER)).json()
+    assert d["total"] == 2 and [x["question"] for x in d["conversations"]][0] == "question 901"
+    assert c.get("/api/v1/monitoring/live", headers=h(INGEST)).status_code in (403, 404)   # ingest keys only send
+
+
 # ---------- OIDC ----------
 @pytest.fixture(scope="module")
 def idp():

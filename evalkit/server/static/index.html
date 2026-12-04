@@ -251,6 +251,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
 .quote { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font-size: 13px; }
 .io { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 760px) { .io { grid-template-columns: 1fr; } }
 .pair-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-width: 0; flex-wrap: wrap; }
+.t td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .io > div { display: flex; flex-direction: column; min-width: 0; } .io .quote { flex: 1; }
 
 /* trace timeline */
@@ -359,6 +360,13 @@ details.adv summary { cursor: pointer; font-weight: 550; color: var(--ink-2); }
 .form-sep { border-top: 1px solid var(--line); margin: 4px 0 16px; }
 .field[hidden] { display: none; }
 body:has(.drawer.on) .toasts { bottom: 72px; }
+/* navigation: the current page stays while the next loads (dimmed only if it takes > 200 ms) */
+#view { transition: opacity .1s ease; }
+#view.busy { opacity: .6; pointer-events: none; transition: opacity .15s ease .2s; }
+#loadbar { position: fixed; top: 0; left: 0; height: 2px; width: 0; background: var(--accent); z-index: 80; opacity: 0; pointer-events: none; }
+#loadbar.on { opacity: 1; width: 80%; transition: width 4s cubic-bezier(.08,.6,.2,1) .15s, opacity 0s linear .15s; }
+#loadbar.done { opacity: 0; width: 100%; transition: width .15s ease, opacity .3s ease .15s; }
+@media (prefers-reduced-motion: reduce) { #view, #view.busy, #loadbar, #loadbar.on, #loadbar.done { transition: none; } }
 </style>
 </head>
 <body>
@@ -473,6 +481,7 @@ function deltaSmall(cur, prev, m) {
   const txt = RATE.has(m) ? (Math.abs(d) * 100).toFixed(1) : m === "latency_s" ? secs(Math.abs(d)) : fix(Math.abs(d), 1);
   return `<span class="dlt ${good ? "up-good" : "down-bad"}" title="Change vs the previous run of this config on the same dataset">${d > 0 ? "▲" : "▼"}${txt}</span>`;
 }
+const progressText = p => `${p.done ?? 0}${p.planned ? " of " + p.planned : ""} cases finished${p.done && p.planned && p.done >= p.planned ? " · scoring with the judge" : ""}`;
 const outcome = c => c.error ? "error" : c.scores.task_success === 0 ? "fail" : c.scores.task_success === 1 ? "pass" : "na";
 const OUT = {pass: ["b-good", "check", "Pass"], fail: ["b-bad", "x", "Fail"], error: ["b-warn", "alert", "Error"], na: ["b-mute", "", "Not scored"]};
 const outBadge = o => `<span class="badge ${OUT[o][0]}">${OUT[o][1] ? icon(OUT[o][1]) : ""}${OUT[o][2]}</span>`;
@@ -500,7 +509,7 @@ function meter(v, m = "task_success") {
 }
 
 /* ============================================================ API */
-const state = {me: null, apiKey: sessionStorage.getItem("evalkit_key") || "", runs: null, timers: []};
+const state = {me: null, apiKey: sessionStorage.getItem("evalkit_key") || "", runs: null, timers: [], seq: 0, path: null, jobPoll: null};
 async function api(path, opts = {}) {
   const headers = {"Content-Type": "application/json", ...(opts.headers || {})};
   if (state.apiKey) headers["x-api-key"] = state.apiKey;
@@ -527,6 +536,22 @@ function pickProject() {
   state.project = ps.some(p => p.id === saved) ? saved : (ps.find(p => p.id === "default") || ps[0])?.id || "default";
 }
 function clearTimers() { state.timers.forEach(clearInterval); state.timers = []; }
+/** Call fn every ms while this page is still the current one and the tab is visible; never two calls at once. */
+function every(ms, fn) {
+  const seq = state.seq; let busy = false;
+  state.timers.push(setInterval(async () => {
+    if (busy || document.hidden || seq !== state.seq) return;
+    busy = true;
+    try { if (seq === state.seq) await fn(); } catch { /* keep polling */ } finally { busy = false; }
+  }, ms));
+}
+/** Replace an element's HTML only when it changed, so an unchanged poll leaves hover, focus and selection alone. */
+function setHTML(el, html) { if (!el || el._html === html) return false; el.innerHTML = html; el._html = html; return true; }
+function loadbar(on) {
+  let b = $("#loadbar");
+  if (!b) { b = document.createElement("div"); b.id = "loadbar"; b.setAttribute("aria-hidden", "true"); document.body.appendChild(b); }
+  if (on) { b.className = ""; void b.offsetWidth; b.className = "on"; } else b.className = "done";
+}
 
 /* ============================================================ charts */
 const SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
@@ -777,11 +802,18 @@ function shortcutsModal() {
   document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove()); m.onclick = e => { if (e.target === m) m.remove(); };
 }
 async function pollJobs() {
+  let busy = false;
   const tick = async () => {
+    if (busy || document.hidden || !state.me) return;
+    busy = true;
     try { const j = await api("/api/v1/jobs?" + PQ()); const n = j.jobs.filter(x => x.status === "running" || x.status === "queued").length;
-      const c = $("#jobcount"); if (c) { c.hidden = !n; c.textContent = n; } } catch { /* ignore */ }
+      const c = $("#jobcount"); if (c && c.textContent !== String(n || "")) { c.hidden = !n; c.textContent = n || ""; } } catch { /* ignore */ }
+    finally { busy = false; }
   };
-  tick(); setInterval(tick, 5000);
+  tick();
+  if (state.jobPoll) return;                      // shell() runs again after sign-in or a new project: keep one timer
+  state.jobPoll = setInterval(tick, 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 }
 
 /* ============================================================ login */
@@ -949,14 +981,18 @@ async function viewRun(id) {
     v.innerHTML = head + `<div class="card"><div class="card-b"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
       ${meta.status === "running" || meta.job?.status === "running" ? '<span class="pulse"></span><b>Running</b>' : meta.job?.status === "queued" ? "<b>Queued</b>" : "<b>Waiting for results</b>"}
       ${meta.job?.worker ? `<span class="chip mono" title="Worker running this job">${esc(meta.job.worker)}</span>` : ""}${meta.job?.attempts > 1 ? `<span class="badge b-warn" title="A worker stopped; another one resumed the run">attempt ${meta.job.attempts}</span>` : ""}
-      <span class="muted">${p.done ?? 0}${p.planned ? " of " + p.planned : ""} cases finished${p.done && p.planned && p.done >= p.planned ? " · scoring with the judge" : ""}</span>
-      <span class="num" style="margin-left:auto;font-weight:600">${pct(frac)}</span></div>
-      <div class="progress"><i style="width:${(frac * 100).toFixed(1)}%"></i></div>
+      <span class="muted" id="rp-n">${progressText(p)}</span>
+      <span class="num" style="margin-left:auto;font-weight:600" id="rp-pct">${pct(frac)}</span></div>
+      <div class="progress"><i id="rp-bar" style="width:${(frac * 100).toFixed(1)}%"></i></div>
       <p class="muted small" style="margin:12px 0 0">Every finished case is saved immediately. If a server stops, another worker resumes the run where it left off. This page updates automatically.</p></div></div>`;
     bindCancel(meta, id);
-    state.timers.push(setInterval(async () => {
-      try { const d = await api(`/api/v1/runs/${encodeURIComponent(id)}`); if (d.report || JSON.stringify(d.meta.progress) !== JSON.stringify(meta.progress) || d.meta.status !== meta.status) { clearTimers(); viewRun(id); } } catch { /* */ }
-    }, 2000));
+    every(2500, async () => {
+      const d = await api(`/api/v1/runs/${encodeURIComponent(id)}`), m = d.meta;
+      if (d.report || m.status !== meta.status || m.job?.status !== meta.job?.status || m.job?.worker !== meta.job?.worker) { route(); return; }
+      const q = m.progress || {}, f = q.planned ? q.done / q.planned : 0;
+      setHTML($("#rp-n"), progressText(q)); setHTML($("#rp-pct"), pct(f));
+      const bar = $("#rp-bar"); if (bar) bar.style.width = (f * 100).toFixed(1) + "%";
+    });
     return;
   }
   const o = rep.overall || {}, rates = Object.entries(o).filter(([m, x]) => RATE.has(m) && x.mean != null).map(([m, x]) => ({metric: m, ...x}));
@@ -1248,7 +1284,7 @@ async function viewJobs() {
   $$("#js button").forEach(b => b.onclick = () => { st = b.dataset.v; $$("#js button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
   const draw = async () => {
     const {jobs} = await api("/api/v1/jobs?" + PQ() + (st ? "&status=" + st : ""));
-    $("#jt").innerHTML = jobs.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Job</th><th>Config</th><th>Status</th><th style="width:150px">Progress</th><th>Worker</th><th class="r">Attempt</th><th>Gates</th><th>Started by</th><th>Submitted</th><th></th></tr></thead><tbody>${jobs.map(j => {
+    if (!setHTML($("#jt"), jobs.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Job</th><th>Config</th><th>Status</th><th style="width:150px">Progress</th><th>Worker</th><th class="r">Attempt</th><th>Gates</th><th>Started by</th><th>Submitted</th><th></th></tr></thead><tbody>${jobs.map(j => {
       const p = j.progress || {}, frac = p.planned ? Math.min(1, (p.done || 0) / p.planned) : (j.status === "finished" ? 1 : 0);
       return `<tr class="click" data-job="${esc(j.id)}">
       <td class="mono small">${esc(j.id)}</td><td>${esc(j.config || "resume")}${j.params?.dataset ? `<div class="small muted mono">${esc(j.params.dataset.name)}@${esc(j.params.dataset.version)}</div>` : ""}</td>
@@ -1260,11 +1296,11 @@ async function viewJobs() {
       <td>${j.run_id ? `<a href="#/runs/${encodeURIComponent(j.run_id)}" onclick="event.stopPropagation()">Run</a>` : ""}${["queued", "running"].includes(j.status) && pcan("run") ? ` <button class="btn sm js-cancel" data-id="${esc(j.id)}">Cancel</button>` : ""}
         ${j.error ? `<div class="small" style="color:var(--crit-ink);max-width:260px">${esc(j.error)}</div>` : ""}</td></tr>`;
     }).join("")}</tbody></table></div>`
-      : `<div class="empty">${icon("jobs")}<b>No jobs</b>Start a run to see it here.</div>`;
+      : `<div class="empty">${icon("jobs")}<b>No jobs</b>Start a run to see it here.</div>`)) return;
     $$(".js-cancel").forEach(b => b.onclick = async e => { e.stopPropagation(); try { await api(`/api/v1/jobs/${b.dataset.id}/cancel`, {method: "POST"}); toast("Cancel requested"); draw(); } catch (err) { toast(err.message, true); } });
     $$("#jt tr[data-job]").forEach(tr => tr.onclick = () => jobDrawer(tr.dataset.job));
   };
-  await draw(); state.timers.push(setInterval(draw, 3000));
+  await draw(); every(4000, draw);
 }
 async function jobDrawer(id) {
   const j = await api(`/api/v1/jobs/${encodeURIComponent(id)}`);
@@ -1513,29 +1549,48 @@ async function viewWorkers() {
     const w = await api("/api/v1/workers");
     const q = w.queue || {};
     const WS = {running: ["b-good", "Running"], draining: ["b-warn", "Draining"], stopped: ["b-mute", "Stopped"], unresponsive: ["b-bad", "Unresponsive"]};
-    v.innerHTML = `<div class="page-h"><div><h1>Workers</h1><p>Every process that runs jobs from the shared queue. A worker that stops responding has its jobs taken over by another after the lease expires.</p></div></div>
+    setHTML(v, `<div class="page-h"><div><h1>Workers</h1><p>Every process that runs jobs from the shared queue. A worker that stops responding has its jobs taken over by another after the lease expires.</p></div></div>
       <div class="grid g-tiles" style="margin-bottom:16px">${["queued", "running", "finished", "failed"].map(s => tile(s[0].toUpperCase() + s.slice(1) + " jobs", String(q[s] || 0), "", "<span>all projects</span>")).join("")}</div>
       <div class="card"><div class="table-scroll"><table class="t"><thead><tr><th>Worker</th><th>Host</th><th>Status</th><th class="r">Slots</th><th class="r">Running</th><th>Version</th><th>Started</th><th>Last heartbeat</th></tr></thead><tbody>${w.workers.map(x => `<tr>
         <td class="mono small">${esc(x.id)}${x.id === w.this_server.id ? ' <span class="chip">this server</span>' : ""}</td><td>${esc(x.host)}</td><td><span class="badge ${(WS[x.status] || ["b-mute"])[0]}">${esc((WS[x.status] || [0, x.status])[1])}</span></td>
-        <td class="r num">${x.slots}</td><td class="r num">${x.running}</td><td class="mono small">${esc(x.version || "")}</td><td>${esc(ago(new Date(x.started_at * 1000)))}</td><td>${esc(ago(new Date(x.heartbeat_at * 1000)))}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No workers have reported in the last hour.</td></tr>'}</tbody></table></div></div>`;
+        <td class="r num">${x.slots}</td><td class="r num">${x.running}</td><td class="mono small">${esc(x.version || "")}</td><td>${esc(ago(new Date(x.started_at * 1000)))}</td><td>${esc(ago(new Date(x.heartbeat_at * 1000)))}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No workers have reported in the last hour.</td></tr>'}</tbody></table></div></div>`);
   };
-  await draw(); state.timers.push(setInterval(draw, 5000));
+  await draw(); every(5000, draw);
 }
 
+const LIVE_M = [["relevance", "Relevance"], ["faithfulness", "Faithfulness"], ["latency_s", "Latency"]];
+function liveRows(list) {
+  if (!list.length) return `<div class="empty">${icon("monitor")}<b>Waiting for conversations</b>Each conversation an agent sends to <code>/v1/traces</code> appears here, scored, within seconds (needs <code>evalkit monitor CONFIG --live</code> running).</div>`;
+  return `<div class="table-scroll"><table class="t"><thead><tr><th>Scored</th><th>Agent</th><th>Question</th><th>Answer</th>${LIVE_M.map(([, l]) => `<th class="r">${l}</th>`).join("")}<th>Result</th></tr></thead><tbody>${list.map(c => {
+    const sc = c.scores || {};
+    const res = c.error || sc.error === 1 ? `<span class="badge b-bad">Error</span>` : sc.gave_up === 1 ? `<span class="badge b-warn">Gave up</span>` : `<span class="badge b-good">Answered</span>`;
+    return `<tr><td class="num small">${esc(new Date(c.at).toLocaleTimeString())}</td><td style="white-space:nowrap"><div class="small">${esc(c.service || "–")}</div><div class="mono small muted">${esc(c.version || "")}</div></td>
+      <td class="clip" title="${esc(c.question)}">${esc(c.question || "–")}</td><td class="clip" title="${esc(c.error || c.answer)}">${esc(c.error || c.answer || "–")}</td>
+      ${LIVE_M.map(([m]) => `<td class="r num">${fmtMetric(m, sc[m])}</td>`).join("")}<td>${res}</td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+const liveSub = n => n ? `${n} scored recently · updates every few seconds` : "updates every few seconds";
 async function viewMonitoring() {
   crumbs(["Monitoring"]); setNav("#/monitoring");
-  let windows = [];
-  try { ({windows} = await api("/api/v1/monitoring")); } catch { /* not a member of the default project */ }
+  let windows = [], live = {conversations: [], total: 0};
+  try { [{windows}, live] = await Promise.all([api("/api/v1/monitoring"), api("/api/v1/monitoring/live?limit=25").catch(() => live)]); } catch { /* not a member of the default project */ }
   const v = $("#view");
+  const liveCard = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Latest conversations</h2><span class="sub" id="live-sub">${liveSub(live.total)}</span></div><div id="live-b">${liveRows(live.conversations)}</div></div>`;
+  const startLive = () => {
+    $("#live-b")._html = liveRows(live.conversations); $("#live-sub")._html = liveSub(live.total);
+    every(4000, async () => { const d = await api("/api/v1/monitoring/live?limit=25"); setHTML($("#live-b"), liveRows(d.conversations)); setHTML($("#live-sub"), liveSub(d.total)); });
+  };
   if (!windows.length) {
     v.innerHTML = `<div class="page-h"><div><h1>Monitoring</h1><p>Quality of live traffic, scored from OpenTelemetry traces.</p></div></div>
-      <div class="card"><div class="empty">${icon("monitor")}<b>No monitoring windows yet</b>Send traces to <code>/v1/traces</code>, then run <code>evalkit monitor CONFIG</code> (the Helm chart schedules it).</div></div>`;
+      ${liveCard}<div class="card"><div class="empty">${icon("chart")}<b>No trend windows yet</b>Trends and regression alerts appear after the first monitoring window (every <code>window_hours</code>).</div></div>`;
+    startLive();
     return;
   }
   const last = windows[windows.length - 1], prev = windows[windows.length - 2];
   const mval = (w, m) => w?.overall?.[m]?.mean;
   const M = [["error", "Error rate"], ["gave_up", "Gave up"], ["faithfulness", "Faithfulness"], ["latency_s", "Latency"]].filter(([m]) => windows.some(w => mval(w, m) != null));
   v.innerHTML = `<div class="page-h"><div><h1>Monitoring</h1><p>${windows.length} window${windows.length > 1 ? "s" : ""} · latest ending ${esc(fullTime(new Date(last.window_end)))}</p></div></div>
+    ${liveCard}
     ${(last.alerts || []).length ? `<div class="banner bad" style="margin-bottom:16px">${icon("alert")}<div><b>${last.alerts.length} regression alert${last.alerts.length > 1 ? "s" : ""}</b><ul>${last.alerts.map(a => `<li>${esc(lab(a.metric))} (${esc(a.scope)}): ${fmtMetric(a.metric, a.previous)} → ${fmtMetric(a.metric, a.current)}, p=${fix(a.p_value, 4)}</li>`).join("")}</ul></div></div>`
       : `<div class="banner good" style="margin-bottom:16px">${icon("check")}<div>No significant regressions in the latest window.</div></div>`}
     <div class="grid g-tiles" style="margin-bottom:16px">${tile("Traces scored", String(last.n), "", `<span>last ${last.window_hours} h</span>`)}
@@ -1552,6 +1607,7 @@ async function viewMonitoring() {
     tableToggle(card, body => lineChart(body, [{name: lab(m), points: pts}], {height: 180, yFmt: RATE.has(m) ? pct : (y => fix(y, 1) + " s"), rate: RATE.has(m)}),
       () => `<table class="t"><thead><tr><th>Window end</th><th class="r">${esc(lab(m))}</th></tr></thead><tbody>${pts.map(p => `<tr><td>${esc(fullTime(p.x))}</td><td class="r num">${fmtMetric(m, p.y)}</td></tr>`).join("")}</tbody></table>`);
   });
+  startLive();
 }
 
 /* ============================================================ connections */
@@ -1763,10 +1819,15 @@ async function viewAudit() {
 async function route() {
   clearTimers(); closeDrawer();
   if (!state.me) return;
+  const seq = ++state.seq;
   const [path, qs] = (location.hash.slice(1) || "/").split("?");
   const params = new URLSearchParams(qs || "");
   const v = $("#view");
-  v.innerHTML = `<div aria-busy="true" aria-label="Loading"><div class="skel" style="height:26px;width:240px;margin-bottom:10px"></div><div class="skel" style="height:14px;width:420px;margin-bottom:26px"></div>
+  const moved = path !== state.path; state.path = path;
+  v._html = null;
+  loadbar(true);
+  if (v.firstElementChild) v.classList.add("busy");    // keep the current page on screen until the next one is ready
+  else v.innerHTML = `<div aria-busy="true" aria-label="Loading"><div class="skel" style="height:26px;width:240px;margin-bottom:10px"></div><div class="skel" style="height:14px;width:420px;margin-bottom:26px"></div>
     <div class="grid g-tiles" style="margin-bottom:16px">${'<div class="skel" style="height:96px"></div>'.repeat(4)}</div><div class="skel" style="height:320px"></div></div>`;
   try {
     if (path === "/" || path === "") await viewOverview();
@@ -1784,7 +1845,9 @@ async function route() {
     else if (path === "/audit") await viewAudit();
     else v.innerHTML = `<div class="card"><div class="empty"><b>Page not found</b><a href="#/">Back to overview</a></div></div>`;
   } catch (e) {
-    if (e.message !== "Sign-in required") v.innerHTML = `<div class="banner bad">${icon("alert")}<div><b>Something went wrong.</b> ${esc(e.message)}</div></div>`;
+    if (e.message !== "Sign-in required" && seq === state.seq) v.innerHTML = `<div class="banner bad">${icon("alert")}<div><b>Something went wrong.</b> ${esc(e.message)}</div></div>`;
+  } finally {
+    if (seq === state.seq) { v.classList.remove("busy"); loadbar(false); if (moved) window.scrollTo(0, 0); }
   }
 }
 window.addEventListener("hashchange", route);

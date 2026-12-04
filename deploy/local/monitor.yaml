@@ -1,0 +1,22 @@
+# Scores each conversation agents send to evalkit (POST /v1/traces) a few seconds after it
+# arrives, and once an hour adds a trend window (with regression alerts).
+# Run by the `monitor` service in deploy/local/docker-compose.yml; results appear on
+# the dashboard's Monitoring page. Kept outside configs/ so it is not offered as a run.
+name: live-agents
+storage: {type: local, root: /data/runs}       # where the server stores received traces
+
+# The judge for faithfulness, relevance and gave_up: the model in the repository's .env
+judge:
+  base_url: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+  api_key: ${LLM_API_KEY:-}
+  model: ${LLM_MODEL:-openai/gpt-oss-120b}
+
+monitoring:
+  traces_prefix: otel/
+  window_hours: 1          # trend window length; conversations are judged once, as they arrive
+  sample_rate: 1.0         # score every conversation (lower it for busy agents)
+  min_n: 20                # fewer scored conversations than this: no regression alerts
+  alpha: 0.05
+  min_delta: 0.05
+
+run: {concurrency: 1}      # free model tiers rate-limit; one judge call at a time

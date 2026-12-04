@@ -27,6 +27,7 @@ Server, traces and monitoring
   python -m evalkit worker [--config server.yaml] [--slots N]        run queued jobs (scale out; drains on Ctrl+C)
   python -m evalkit bench [--cases 2000] [--jobs 4] [--workers 2]     load test the job platform (see docs/benchmarks.md)
   python -m evalkit monitor CONFIG [--window-hours 24]   score sampled live traces, alert on regressions
+  python -m evalkit monitor CONFIG --live                score each conversation seconds after it arrives
   python -m evalkit otel import FILES... --out cases.jsonl          turn recorded traces into test cases
 
 Security and operations
@@ -144,6 +145,8 @@ def main(argv=None) -> int:
     sv = sub.add_parser("serve"); sv.add_argument("--config"); sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8080)
     mo = sub.add_parser("monitor"); mo.add_argument("config"); mo.add_argument("--window-hours", type=float)
+    mo.add_argument("--live", action="store_true", help="keep running: score each conversation seconds after it arrives")
+    mo.add_argument("--interval", type=float, default=3.0, help="--live: seconds between checks for new conversations")
     ot = sub.add_parser("otel"); ot_sub = ot.add_subparsers(dest="otel_cmd", required=True)
     oti = ot_sub.add_parser("import"); oti.add_argument("files", nargs="+"); oti.add_argument("--out", required=True)
     sub.add_parser("list")
@@ -303,6 +306,11 @@ def _dispatch(a, runner) -> int:
     if a.cmd == "serve":
         from .server.app import serve
         serve(a.config, host=a.host, port=a.port)
+        return 0
+
+    if a.cmd == "monitor" and a.live:
+        from .monitor import live
+        live(a.config, interval=a.interval, log=lambda m: print(m, flush=True))
         return 0
 
     if a.cmd == "monitor":

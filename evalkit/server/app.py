@@ -964,6 +964,19 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         text = storage.read_text("monitoring/history.jsonl") or ""
         return JSONResponse({"windows": [json.loads(l) for l in text.splitlines() if l.strip()][-200:]})
 
+    @guarded()
+    async def monitoring_live(request, p):
+        need(p, DEFAULT_PROJECT, "read")
+        from ..monitor import live_records
+        latest: dict = {}
+        for r in live_records(storage)[-500:]:
+            latest.pop(r.get("trace_id"), None)       # re-scored (late spans): keep the newest, in its new place
+            latest[r.get("trace_id")] = r
+        recs = list(latest.values())[::-1]
+        limit = request.query_params.get("limit", "50")
+        limit = min(int(limit), 200) if limit.isdigit() else 50
+        return JSONResponse({"conversations": recs[:limit], "total": len(recs)})
+
     # ---------- audit ----------
     @guarded("audit")
     async def audit_log(request, p):
@@ -1061,6 +1074,7 @@ def create_app(cfg: dict | None = None, start_workers: bool = True):
         Route("/api/v1/datasets/{name}", upload_dataset, methods=["PUT", "POST"]),
         Route("/v1/traces", otlp_traces, methods=["POST"]),
         Route("/api/v1/monitoring", monitoring_history),
+        Route("/api/v1/monitoring/live", monitoring_live),
         Route("/api/v1/audit", audit_log),
     ]
 

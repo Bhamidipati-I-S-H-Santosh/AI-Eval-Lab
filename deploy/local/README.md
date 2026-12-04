@@ -14,6 +14,7 @@ example system's embeddings).
 |---|---|---|
 | `evalkit` | API, dashboard and job workers | http://localhost:8080 |
 | `worker` | an extra job worker | scale with `--scale worker=3` |
+| `monitor` | scores each conversation agents send in, within seconds | results on the Monitoring page |
 | `postgres` | evalkit's own database (job queue, projects, connections...) | internal only |
 | `otel-collector` | receives agents' OpenTelemetry traces | localhost:4318 |
 | `hr-bot` | the demo HR chatbot, an HTTP agent to evaluate | `http://hr-bot:8766/chat` inside the stack |
@@ -41,6 +42,45 @@ Running it again changes nothing that already exists.
 
 To evaluate your own agent, open **Connections**, connect it, then start a
 **New run**. From inside the stack, your host machine is `host.docker.internal`.
+
+## Agents on another machine: send conversations in
+
+An agent that evalkit cannot call (on another laptop, behind a firewall) can send
+its conversations instead. Add OpenTelemetry to the agent and point it at the
+dashboard's address with the ingest key (`EVALKIT_INGEST_KEY` in `deploy/local/.env`;
+it can only send traces, not read anything):
+
+```python
+# pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-http
+from opentelemetry import trace
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+
+provider = TracerProvider(resource=Resource.create({"service.name": "my-agent", "service.version": "1.0"}))
+provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(
+    endpoint="https://<dashboard address>/v1/traces", headers={"x-api-key": "<ingest key>"})))
+trace.set_tracer_provider(provider)
+tracer = trace.get_tracer("my-agent")
+
+def answer(question):
+    with tracer.start_as_current_span("agent") as span:
+        span.set_attribute("openinference.span.kind", "AGENT")
+        span.set_attribute("input.value", question)
+        reply = my_agent(question)              # the agent's existing code
+        span.set_attribute("output.value", reply)
+        return reply
+```
+
+The `monitor` service scores each conversation a few seconds after it arrives (errors,
+latency, relevance, faithfulness when retrieved documents are recorded, refusals) with
+the model from the repository's `.env`: it appears under **Latest conversations** on
+the Monitoring page, usually within 15 seconds. Every hour it also adds a trend window
+by `service.version`, with regression alerts.
+Change `deploy/local/monitor.yaml` to sample fewer conversations or pick metrics.
+This measures real usage; the full evaluation against expected answers still needs
+evalkit to call the agent (Connections).
 
 ## Everyday commands
 
