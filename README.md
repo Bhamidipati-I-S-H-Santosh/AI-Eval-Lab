@@ -25,8 +25,8 @@ python -m zenspector ui        # dashboard at http://127.0.0.1:8765
 
 On Windows, set `PYTHONUTF8=1` first (PowerShell: `$env:PYTHONUTF8=1`).
 
-**Or run everything in Docker** (platform, database, workers, demo chatbot, MCP
-tools and demo app, with sample data): `python deploy/local/setup.py`, then open
+**Or run it in Docker** (platform, database, workers and live monitoring, with a
+sample dataset): `python deploy/local/setup.py`, then open
 http://localhost:8080. See [deploy/local/README.md](deploy/local/README.md).
 
 Then, in the dashboard:

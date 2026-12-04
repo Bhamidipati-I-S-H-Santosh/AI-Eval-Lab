@@ -1,12 +1,10 @@
 # The whole project on one machine, in Docker:
 #
-#   zenspector        API + dashboard + job workers   http://localhost:8080
+#   zenspector     API + dashboard + job workers   http://localhost:8080
 #   worker         an extra job worker (scale with --scale worker=3)
-#   monitor        scores the conversations agents send in (POST /v1/traces), every hour
+#   monitor        scores each conversation agents send in, within seconds
 #   postgres       zenspector's own control-plane database (not published to the host)
 #   otel-collector receives agents' OpenTelemetry traces  localhost:4318
-#   hr-bot         the demo HR chatbot (HTTP agent to evaluate)     http://hr-bot:8766/chat
-#   mcp-tools      the policy tools as an MCP server                 http://mcp-tools:8000/mcp
 #   tunnel         (profile "public") a Cloudflare quick tunnel: the dashboard at a public https address
 #
 # Start everything (creates deploy/local/.env with fresh secrets, builds, seeds):
@@ -26,21 +24,12 @@ x-zenspector: &zenspector
   volumes:
     - ./server.yaml:/etc/zenspector/server.yaml:ro
     - ./configs:/etc/zenspector/configs:ro
-    - ../../examples/sample:/etc/zenspector/sample:ro
     - zenspector-data:/data
   read_only: true
   tmpfs: [/tmp]
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
   stop_grace_period: 90s
-  restart: unless-stopped
-
-x-lab: &lab
-  image: zenspector-lab:local
-  read_only: true
-  tmpfs: [/tmp]
-  security_opt: ["no-new-privileges:true"]
-  cap_drop: [ALL]
   restart: unless-stopped
 
 services:
@@ -106,23 +95,6 @@ services:
     cap_drop: [ALL]
     depends_on: [zenspector]
     restart: unless-stopped
-
-  hr-bot:
-    <<: *lab
-    build: {context: ../.., dockerfile: deploy/local/lab.Dockerfile}
-    command: ["python", "examples/mock_http_agent.py", "8766"]
-    environment: {MOCK_AGENT_HOST: 0.0.0.0}
-
-  mcp-tools:
-    <<: *lab
-    command: ["python", "mcp_server.py"]
-    pull_policy: never
-    environment:
-      MCP_TRANSPORT: streamable-http
-      MCP_HOST: 0.0.0.0
-      MCP_PORT: "8000"
-      MCP_ALLOWED_HOSTS: mcp-tools:8000,localhost:8000,127.0.0.1:8000
-    depends_on: [hr-bot]            # built by hr-bot's build section
 
 volumes:
   zenspector-data: {}

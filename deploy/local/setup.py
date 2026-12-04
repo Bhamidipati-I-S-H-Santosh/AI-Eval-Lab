@@ -2,17 +2,14 @@
 
     python deploy/local/setup.py            # build, start, seed
     python deploy/local/setup.py --no-seed  # build and start only
-    python deploy/local/setup.py --no-llm   # do not create model / MCP connections from the repo's .env
+    python deploy/local/setup.py --no-llm   # do not create the model connection from the repo's .env
     python deploy/local/setup.py --public   # also give the dashboard a public https address (Cloudflare tunnel)
 
 1. Creates deploy/local/.env with fresh random secrets (once; it is git-ignored).
 2. Builds the images and starts the stack (deploy/local/docker-compose.yml).
 3. Seeds the dashboard (skips anything that already exists):
    - dataset 'sample' (the 10 questions in examples/sample);
-   - connection 'hr-bot' to the demo HR chatbot, tested live;
-   - if the repository's .env has LLM_API_KEY: connection 'llm-judge' (that model)
-     and 'policy-tools' (the MCP tool server driven by it), both tested live;
-   - two runs: the 'hr-bot-sample' config, and the hr-bot connection on 'sample'.
+   - if the repository's .env has LLM_API_KEY: connection 'llm-judge' (that model), tested live.
 
 Only the Python standard library is used. No secret is printed: sign in with
 ZENSPECTOR_ADMIN_KEY from deploy/local/.env.
@@ -142,28 +139,14 @@ def seed(env: dict, use_llm: bool) -> None:
         print("  dataset sample: already exists")
     else:
         print(f"  dataset sample: not created ({r.get('error')})")
-    connect(key, "hr-bot", {"type": "http", "description": "Demo HR chatbot (hr-bot container)",
-                            "settings": {"url": "http://hr-bot:8766/chat", "auth": "bearer",
-                                         "request": {"message": "{input}"}, "answer_field": "reply.text",
-                                         "trace_field": "debug.tool_calls", "retrieved_field": "debug.sources"},
-                            "secrets": {"token": "demo-key"}})
     llm = read_env(ROOT / ".env")
     if use_llm and llm.get("LLM_API_KEY"):
         connect(key, "llm-judge", {"type": "openai_compatible", "description": "Model from the repository's .env",
                                    "settings": {"base_url": llm.get("LLM_BASE_URL") or "https://api.groq.com/openai/v1",
                                                 "model": llm.get("LLM_MODEL") or "openai/gpt-oss-120b"},
                                    "secrets": {"api_key": llm["LLM_API_KEY"]}})
-        connect(key, "policy-tools", {"type": "mcp", "description": "Policy tools over MCP (mcp-tools container)",
-                                      "settings": {"url": "http://mcp-tools:8000/mcp", "model_connection": "llm-judge"}})
     elif use_llm:
-        print("  no LLM_API_KEY in the repository's .env: skipped the model and MCP connections")
-    s, runs = call("GET", "/api/v1/runs?project=default", key)
-    if s == 200 and runs.get("runs"):
-        print("  runs: the project already has runs; none started")
-        return
-    for body in ({"config": "hr-bot-sample"}, {"connections": {"agent": "hr-bot"}, "dataset": "sample"}):
-        s, r = call("POST", "/api/v1/runs", key, {"project": "default", **body})
-        print(f"  run {r.get('run_id', '')}: {'queued' if s == 202 else r.get('error')}")
+        print("  no LLM_API_KEY in the repository's .env: skipped the model connection")
 
 
 def tunnel_url(timeout: float = 90) -> str | None:

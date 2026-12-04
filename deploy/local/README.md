@@ -1,14 +1,13 @@
 # Run the whole project in Docker
 
-One command starts the evaluation platform and the example system on this machine:
+One command starts Zenspector on this machine:
 
 ```bash
 python deploy/local/setup.py
 ```
 
 It needs Docker Desktop (or Docker Engine with Compose v2) and nothing else.
-The first build takes several minutes (it downloads CPU-only PyTorch for the
-example system's embeddings).
+No model runs on this machine: the judge is the model in the repository's `.env`.
 
 | Service | What it is | Address |
 |---|---|---|
@@ -17,8 +16,6 @@ example system's embeddings).
 | `monitor` | scores each conversation agents send in, within seconds | results on the Monitoring page |
 | `postgres` | zenspector's own database (job queue, projects, connections...) | internal only |
 | `otel-collector` | receives agents' OpenTelemetry traces | localhost:4318 |
-| `hr-bot` | the demo HR chatbot, an HTTP agent to evaluate | `http://hr-bot:8766/chat` inside the stack |
-| `mcp-tools` | the policy tools as an MCP server | `http://mcp-tools:8000/mcp` inside the stack |
 
 Published ports listen on 127.0.0.1 only. The database is not published at all.
 
@@ -31,11 +28,8 @@ git-ignored and never copied into an image.
 ## What setup.py loads
 
 - the dataset **sample** (10 HR policy questions);
-- the connection **hr-bot** to the demo chatbot, tested live;
-- if the repository's `.env` has `LLM_API_KEY`: the connections **llm-judge**
-  (that model) and **policy-tools** (the MCP server, driven by that model), both
-  tested live. Skip them with `--no-llm`;
-- two runs: the `hr-bot-sample` config, and the hr-bot connection on **sample**.
+- if the repository's `.env` has `LLM_API_KEY`: the connection **llm-judge**
+  (that model), tested live. Skip it with `--no-llm`.
 
 Running it again changes nothing that already exists.
 
