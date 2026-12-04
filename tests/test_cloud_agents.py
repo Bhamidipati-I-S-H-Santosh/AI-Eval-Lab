@@ -9,8 +9,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from evalkit.errors import ConfigError, PluginDependencyError
-from evalkit.plugins import REGISTRY
+from zenspector.errors import ConfigError, PluginDependencyError
+from zenspector.plugins import REGISTRY
 
 
 # ====================================================================== OpenAI Responses
@@ -252,7 +252,7 @@ def test_openai_assistants_requires_action_with_and_without_handler():
 
 def test_openai_missing_sdk_raises_dependency_error(monkeypatch):
     monkeypatch.setitem(sys.modules, "openai", None)       # simulate "not installed"
-    with pytest.raises(PluginDependencyError, match="evalkit\\[openai\\]"):
+    with pytest.raises(PluginDependencyError, match="zenspector\\[openai\\]"):
         REGISTRY.build("system", {"type": "openai_assistants", "assistant_id": "asst_1"})
     with pytest.raises(PluginDependencyError):
         REGISTRY.build("system", {"type": "openai_responses", "model": "gpt-4.1"})
@@ -374,7 +374,7 @@ def test_azure_foundry_without_sdk_raises_dependency_error():
         installed = False
     if installed:
         pytest.skip("azure-ai-projects installed")
-    with pytest.raises(PluginDependencyError, match="evalkit\\[azure\\]"):
+    with pytest.raises(PluginDependencyError, match="zenspector\\[azure\\]"):
         REGISTRY.build("system", {k: v for k, v in AZ.items()})
     with pytest.raises(ConfigError, match="agent_id"):
         REGISTRY.build("system", {"type": "azure_foundry", "endpoint": "https://x", "agent_id": "", "client": NS()})
@@ -502,7 +502,7 @@ def test_bedrock_health_and_missing_sdk():
     assert agent.health_check().ok
     if "boto3" in sys.modules:
         pytest.skip("boto3 installed")
-    with pytest.raises(PluginDependencyError, match="evalkit\\[aws\\]"):
+    with pytest.raises(PluginDependencyError, match="zenspector\\[aws\\]"):
         REGISTRY.build("system", dict(BR))
 
 
@@ -552,7 +552,7 @@ def test_vertex_agent_engine_adk_stream_session_and_tokens():
     stream = "\n".join("data: " + json.dumps(e) for e in events)
     session = FakeSession([
         (("POST", ":streamQuery"), lambda body, url: FakeHttpResponse(200, text=stream)),
-        (("POST", ":query"), lambda body, url: FakeHttpResponse(200, {"output": {"id": "sess-9", "user_id": "evalkit"}})),
+        (("POST", ":query"), lambda body, url: FakeHttpResponse(200, {"output": {"id": "sess-9", "user_id": "zenspector"}})),
         (("GET", "reasoningEngines/123"), lambda body, url: FakeHttpResponse(200, {"displayName": "Weather agent"})),
     ])
     agent = REGISTRY.build("system", {"type": "vertex_agent", "mode": "agent_engine", "project": "p",
@@ -566,7 +566,7 @@ def test_vertex_agent_engine_adk_stream_session_and_tokens():
     call = session.calls[0]
     assert call["url"] == ("https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/"
                            "reasoningEngines/123:streamQuery?alt=sse")
-    assert call["json"] == {"class_method": "stream_query", "input": {"user_id": "evalkit", "message": "Weather in Paris?"}}
+    assert call["json"] == {"class_method": "stream_query", "input": {"user_id": "zenspector", "message": "Weather in Paris?"}}
 
     session.calls.clear()
     r2 = agent.run_conversation(["hi", "weather?"])
@@ -624,7 +624,7 @@ def test_vertex_dialogflow_cx_detect_intent_session_reuse():
     assert r.retrieved[0].metadata["cited"] is True and r.retrieved[1].metadata["cited"] is False
     urls = [c["url"] for c in session.calls]
     assert urls[0] == urls[1] and urls[0].startswith(
-        "https://dialogflow.googleapis.com/v3/projects/p/locations/global/agents/a/sessions/evalkit-")
+        "https://dialogflow.googleapis.com/v3/projects/p/locations/global/agents/a/sessions/zenspector-")
     assert session.calls[0]["json"]["queryParams"]["populateDataStoreConnectionSignals"] is True
     assert r.raw["match_type"] == "PLAYBOOK"
 
@@ -640,7 +640,7 @@ def test_vertex_config_errors_and_missing_google_auth():
         pytest.skip("google-auth installed")
     except ModuleNotFoundError:
         pass
-    with pytest.raises(PluginDependencyError, match="evalkit\\[gcp\\]"):
+    with pytest.raises(PluginDependencyError, match="zenspector\\[gcp\\]"):
         REGISTRY.build("system", {"type": "vertex_agent", "project": "p", "reasoning_engine_id": "1"})
 
 
@@ -732,7 +732,7 @@ def test_copilot_studio_reply_citations_and_events():
     calls = server.session.calls
     assert calls[0]["url"].endswith("/tokens/generate") and calls[0]["headers"]["Authorization"] == "Bearer secret-xyz"
     assert calls[1]["headers"]["Authorization"] == "Bearer conv-token"
-    sent = [a for a in server.activities if a.get("from", {}).get("id") == "evalkit-user"]
+    sent = [a for a in server.activities if a.get("from", {}).get("id") == "zenspector-user"]
     assert sent[0]["text"] == "Where is order 42?" and sent[0]["type"] == "message"
     assert agent.health_check().ok
 

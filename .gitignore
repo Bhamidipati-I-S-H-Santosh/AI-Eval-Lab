@@ -2,11 +2,11 @@
 __pycache__/
 .venv/
 .pytest_cache/
-.evalkit_cache/
+.zenspector_cache/
 qdrant_data/
 results/runs/
 results/agent_runs/
-results/evalkit/
+results/zenspector/
 .venv-local/
 build/
 dist/
@@ -18,6 +18,6 @@ examples/azure/cases.jsonl
 # Local supply-chain scan outputs (scripts/supply_chain_check.py)
 results/supply-chain/
 
-# Raw benchmark working folders (python -m evalkit bench); published results live in docs/benchmarks/
+# Raw benchmark working folders (python -m zenspector bench); published results live in docs/benchmarks/
 results/bench/
 _site/

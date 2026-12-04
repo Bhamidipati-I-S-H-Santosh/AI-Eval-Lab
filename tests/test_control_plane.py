@@ -1,7 +1,7 @@
 """Enterprise control plane: durable distributed jobs, failover, graceful
 shutdown, project access, dataset versioning / blind protection, human review
 and the shared audit trail. Runs against SQLite always and against a real
-PostgreSQL when one is available (EVALKIT_TEST_PG_URL, or the embedded
+PostgreSQL when one is available (ZENSPECTOR_TEST_PG_URL, or the embedded
 `pgserver` package), never the developer's own server on localhost:5432."""
 from __future__ import annotations
 
@@ -17,15 +17,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from evalkit import audit
-from evalkit.control.access import Access
-from evalkit.control.datasets import DatasetRegistry, fingerprints
-from evalkit.control.db import Database, check_url
-from evalkit.control.jobs import JobQueue, LeaseLost
-from evalkit.control.reviews import Reviews
-from evalkit.control.worker import WorkerPool
-from evalkit.errors import AccessDeniedError, ConfigError, ConflictError
-from evalkit.server.auth import Principal
+from zenspector import audit
+from zenspector.control.access import Access
+from zenspector.control.datasets import DatasetRegistry, fingerprints
+from zenspector.control.db import Database, check_url
+from zenspector.control.jobs import JobQueue, LeaseLost
+from zenspector.control.reviews import Reviews
+from zenspector.control.worker import WorkerPool
+from zenspector.errors import AccessDeniedError, ConfigError, ConflictError
+from zenspector.server.auth import Principal
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,8 +42,8 @@ def _calls(tmp_path) -> list[str]:
 
 
 def slow_agent(q):
-    delay = float(os.environ.get("EVALKIT_TEST_AGENT_DELAY", "0"))
-    calls = os.environ.get("EVALKIT_TEST_CALLS")
+    delay = float(os.environ.get("ZENSPECTOR_TEST_AGENT_DELAY", "0"))
+    calls = os.environ.get("ZENSPECTOR_TEST_CALLS")
     if calls:                      # one file per process: appends from several processes can interleave
         with _CALLS_LOCK, open(f"{calls}.{os.getpid()}", "a", encoding="utf-8") as f:
             f.write(q + "\n")
@@ -59,7 +59,7 @@ _PG = {}
 def _pg_admin_url():
     if "url" in _PG:
         return _PG["url"]
-    url = os.environ.get("EVALKIT_TEST_PG_URL")
+    url = os.environ.get("ZENSPECTOR_TEST_PG_URL")
     if not url:
         try:
             import pgserver
@@ -69,7 +69,7 @@ def _pg_admin_url():
             if not os.environ["PSYCOPG_IMPL"]:
                 del os.environ["PSYCOPG_IMPL"]
             import tempfile
-            srv = pgserver.get_server(tempfile.mkdtemp(prefix="evalkit-pg-"), cleanup_mode="stop")
+            srv = pgserver.get_server(tempfile.mkdtemp(prefix="zenspector-pg-"), cleanup_mode="stop")
             _PG["srv"] = srv
             url = srv.get_uri()
         except Exception:
@@ -88,7 +88,7 @@ def _pg_admin_url():
 def _fresh_pg_db():
     import psycopg
     admin = _pg_admin_url()
-    name = "evalkit_t_" + uuid.uuid4().hex[:10]
+    name = "zenspector_t_" + uuid.uuid4().hex[:10]
     with psycopg.connect(admin, autocommit=True) as c:
         c.execute(f"CREATE DATABASE {name}")
     base, _, _ = admin.rpartition("/")
@@ -100,7 +100,7 @@ def db_url(request, tmp_path):
     if request.param == "sqlite":
         return f"sqlite:///{tmp_path / 'cp.db'}"
     if not _pg_admin_url():
-        pytest.skip("no PostgreSQL available (set EVALKIT_TEST_PG_URL or pip install pgserver)")
+        pytest.skip("no PostgreSQL available (set ZENSPECTOR_TEST_PG_URL or pip install pgserver)")
     return _fresh_pg_db()
 
 
@@ -121,20 +121,20 @@ def user(name, roles=(), groups=()):
 
 @pytest.fixture(autouse=True)
 def _audit_to_tmp(tmp_path, monkeypatch):
-    monkeypatch.setenv("EVALKIT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setenv("ZENSPECTOR_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
     yield
     audit.configure_db(None)
 
 
 # ---------- 0. safety ----------
 def test_refuses_developer_postgres_on_localhost_5432(monkeypatch):
-    monkeypatch.delenv("EVALKIT_ALLOW_LOCAL_5432", raising=False)
+    monkeypatch.delenv("ZENSPECTOR_ALLOW_LOCAL_5432", raising=False)
     for url in ("postgresql://u:p@localhost:5432/x", "postgresql://u@127.0.0.1/x", "postgres://localhost/db"):
         with pytest.raises(ConfigError, match="5432"):
             check_url(url)
     check_url("postgresql://u@localhost:5433/x")
     check_url("postgresql://u@db.internal:5432/x")
-    monkeypatch.setenv("EVALKIT_ALLOW_LOCAL_5432", "1")
+    monkeypatch.setenv("ZENSPECTOR_ALLOW_LOCAL_5432", "1")
     check_url("postgresql://u@localhost:5432/x")
 
 
@@ -252,13 +252,13 @@ def _server_files(tmp_path, db_url, n_cases=12, lease=2.0):
 
 
 def _worker(tmp_path, env):
-    return subprocess.Popen([sys.executable, "-m", "evalkit", "worker", "--config", str(tmp_path / "server.yaml")],
+    return subprocess.Popen([sys.executable, "-m", "zenspector", "worker", "--config", str(tmp_path / "server.yaml")],
                             cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 
 def _env(tmp_path, delay):
-    env = {**os.environ, "EVALKIT_TEST_AGENT_DELAY": str(delay), "EVALKIT_TEST_CALLS": str(tmp_path / "calls.txt"),
-           "EVALKIT_AUDIT_LOG": str(tmp_path / "audit.jsonl"), "PYTHONUTF8": "1"}
+    env = {**os.environ, "ZENSPECTOR_TEST_AGENT_DELAY": str(delay), "ZENSPECTOR_TEST_CALLS": str(tmp_path / "calls.txt"),
+           "ZENSPECTOR_AUDIT_LOG": str(tmp_path / "audit.jsonl"), "PYTHONUTF8": "1"}
     return env
 
 
@@ -313,7 +313,7 @@ def test_killed_worker_job_is_resumed_without_losing_progress(tmp_path, db_url):
     done_before = {json.loads(l)["case_id"] for l in results.read_text(encoding="utf-8").splitlines() if l.strip()}
     assert 6 <= len(done_before) < 16
     assert q.get(jid)["status"] == "running"                            # lease not yet expired
-    b = _worker(tmp_path, {**env, "EVALKIT_TEST_AGENT_DELAY": "0.01"})
+    b = _worker(tmp_path, {**env, "ZENSPECTOR_TEST_AGENT_DELAY": "0.01"})
     try:
         (j,) = _wait_jobs(q, [jid])
     finally:
@@ -442,7 +442,7 @@ def test_audit_chain_in_database_is_shared_and_tamper_evident(db):
 pytest.importorskip("starlette")
 from starlette.testclient import TestClient  # noqa: E402
 
-from evalkit.server.app import create_app  # noqa: E402
+from zenspector.server.app import create_app  # noqa: E402
 
 KEYS = {"admin-key-0123456789abc": {"name": "root", "roles": ["admin"]},
         "runner-key-0123456789": {"name": "ci", "roles": ["runner"]}}

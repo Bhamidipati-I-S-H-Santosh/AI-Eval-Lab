@@ -1,17 +1,17 @@
 # Agent frameworks and MCP tool servers
 
-evalkit can evaluate agents built with LangChain/LangGraph, LlamaIndex, CrewAI and
+Zenspector can evaluate agents built with LangChain/LangGraph, LlamaIndex, CrewAI and
 Semantic Kernel in-process, and can evaluate an MCP tool server by driving it with a
 model of your choice. Each adapter turns one test question into a standard
 `AgentResult` (answer, tool-call trace, retrieved documents, token usage, latency).
 
 | type | class | status |
 |---|---|---|
-| `mcp` | `evalkit.adapters.mcp_agent:McpToolAgent` | **verified** end to end against a real MCP server (this repo's `mcp_server.py`) with a scripted model |
-| `langchain` | `evalkit.adapters.frameworks:LangChainAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
-| `llamaindex` | `evalkit.adapters.frameworks:LlamaIndexAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
-| `crewai` | `evalkit.adapters.frameworks:CrewAIAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
-| `semantic_kernel` | `evalkit.adapters.frameworks:SemanticKernelAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
+| `mcp` | `zenspector.adapters.mcp_agent:McpToolAgent` | **verified** end to end against a real MCP server (this repo's `mcp_server.py`) with a scripted model |
+| `langchain` | `zenspector.adapters.frameworks:LangChainAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
+| `llamaindex` | `zenspector.adapters.frameworks:LlamaIndexAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
+| `crewai` | `zenspector.adapters.frameworks:CrewAIAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
+| `semantic_kernel` | `zenspector.adapters.frameworks:SemanticKernelAgent` | mock-tested with duck-typed fakes; not yet verified against the real framework packages |
 
 Tests: `tests/test_frameworks.py`.
 
@@ -23,17 +23,17 @@ builds it (called once per run).
 
 ## Data flow (all adapters)
 
-evalkit runs your agent **in the same Python process**. evalkit itself sends
+Zenspector runs your agent **in the same Python process**. Zenspector itself sends
 nothing anywhere: every network call (LLM provider, vector database, tool APIs)
 is made by your agent with your agent's own configuration and credentials,
-exactly as in production. What evalkit stores locally is the `AgentResult`:
+exactly as in production. What Zenspector stores locally is the `AgentResult`:
 the answer, tool names/arguments/results (each result capped at 20,000
 characters), retrieved document ids/text/scores/simple metadata, and token
 counts. These land in the run's results file, so treat that file with the same
 sensitivity as your agent's logs. Judges, if configured, send question, answer
 and context to the judge provider you configured.
 
-The `mcp` adapter is different: evalkit itself plays the agent, so it sends the
+The `mcp` adapter is different: Zenspector itself plays the agent, so it sends the
 question, the server's tool list and every tool result to the model provider you
 configure (see below).
 
@@ -81,7 +81,7 @@ What is captured, via a callback handler (a `BaseCallbackHandler` subclass when
 
 Multi-turn: with `input_format: messages` the full history is passed as messages
 each turn; with `history_key: chat_history` the history is passed as
-`[("human", ...), ("ai", ...)]` under that key. Otherwise evalkit's default
+`[("human", ...), ("ai", ...)]` under that key. Otherwise zenspector's default
 transcript replay is used. (A LangGraph checkpointer is not needed and not used.)
 
 Prompt-injection tests: only when `retriever_hook` names a function that swaps
@@ -110,7 +110,7 @@ What is captured:
 - **trace**: `response.sources` (`ToolOutput`) → tool name, `raw_input`
   (LlamaIndex's `{"args", "kwargs"}` is flattened to the kwargs), content.
 - **tokens**: only if you pass the `TokenCountingHandler` you attached to
-  `Settings.callback_manager`; evalkit calls `reset_counts()` before each call
+  `Settings.callback_manager`; Zenspector calls `reset_counts()` before each call
   and reads `prompt_llm_token_count` / `completion_llm_token_count`. Otherwise `None`.
   Because the counter is shared, do not run cases concurrently when using it.
 
@@ -141,7 +141,7 @@ What is captured:
   tool calls made inside CrewAI agents are not in `CrewOutput`, so they are not
   captured.
 
-Multi-turn: evalkit's default transcript replay (crews have no chat session).
+Multi-turn: zenspector's default transcript replay (crews have no chat session).
 
 ## Semantic Kernel (`semantic_kernel`)
 
@@ -166,7 +166,7 @@ system:
 Options: `target`, `function` (or `plugin_name` + `function_name`), `input_arg`
 (default `input`).
 
-SK is async. evalkit runs every call on one private event loop in a worker
+SK is async. Zenspector runs every call on one private event loop in a worker
 thread, so it works from plain scripts, from inside an already-running loop
 (Jupyter, async apps), and keeps SK's async HTTP clients on a single loop across
 cases. `close()` stops that loop.
@@ -181,13 +181,13 @@ What is captured:
 - **answer**: the last message's content, or the function result's value.
 
 Multi-turn: agents use their `AgentThread` natively (the thread returned by turn
-1 is passed to turn 2); kernel functions use evalkit's default transcript replay.
+1 is passed to turn 2); kernel functions use zenspector's default transcript replay.
 
 ---
 
 ## MCP tool server (`mcp`)
 
-evalkit runs a standard tool-calling loop: it lists the server's tools, gives
+Zenspector runs a standard tool-calling loop: it lists the server's tools, gives
 them to the model in OpenAI function-calling format, executes each tool call
 through MCP, feeds the results back, and repeats until the model answers or
 `max_steps` model calls are used.
@@ -195,7 +195,7 @@ through MCP, feeds the results back, and repeats until the model answers or
 ```yaml
 system:
   type: mcp
-  server:                                  # stdio: evalkit starts the process
+  server:                                  # stdio: zenspector starts the process
     command: python
     args: [mcp_server.py]
     env: { RETRIEVAL_METHOD: bm25 }        # optional extra environment variables

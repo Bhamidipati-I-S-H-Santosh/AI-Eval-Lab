@@ -6,37 +6,37 @@
   },
   "accepted": [
     {
-      "file": "evalkit/embeddings.py",
+      "file": "zenspector/embeddings.py",
       "test_id": "B324",
       "count": 1,
       "reason": "MD5 is used for feature hashing in the offline hash embedder (token -> vector bucket), not for integrity or authentication."
     },
     {
-      "file": "evalkit/adapters/cloud/bedrock_agent.py",
+      "file": "zenspector/adapters/cloud/bedrock_agent.py",
       "test_id": "B324",
       "count": 1,
       "reason": "SHA-1 builds a fallback display id ('sha1:...') for a retrieved chunk that has no source id; no security decision depends on it."
     },
     {
-      "file": "evalkit/ui.py",
+      "file": "zenspector/ui.py",
       "test_id": "B310",
       "count": 1,
       "reason": "urlopen() targets a fixed http://127.0.0.1:<port>/healthz URL built by ui.url(); the scheme is never user-controlled."
     },
     {
-      "file": "evalkit/adapters/retrievers/pgvector.py",
+      "file": "zenspector/adapters/retrievers/pgvector.py",
       "test_id": "B608",
       "count": 1,
       "reason": "Only table/column identifiers are interpolated; they are validated against ^[A-Za-z_][A-Za-z0-9_]{0,62}$ and double-quoted by quote_ident(). All values are bound parameters (%s)."
     },
     {
-      "file": "evalkit/control/jobs.py",
+      "file": "zenspector/control/jobs.py",
       "test_id": "B608",
       "count": 1,
-      "reason": "_finish() interpolates column NAMES taken from internal keyword arguments (run_id, gates) chosen by evalkit code, never from requests; all values are bound parameters (%s). Re-triage if callers ever pass user-supplied keys."
+      "reason": "_finish() interpolates column NAMES taken from internal keyword arguments (run_id, gates) chosen by zenspector code, never from requests; all values are bound parameters (%s). Re-triage if callers ever pass user-supplied keys."
     },
     {
-      "file": "evalkit/control/ops.py",
+      "file": "zenspector/control/ops.py",
       "test_id": "B608",
       "count": 3,
       "reason": "Only table and column identifiers are interpolated: table names come from the fixed TABLES list in the same module, and column names are restricted to the columns the target table actually has (read from the database schema, checked by _ident). Every value is a bound parameter (%s)."

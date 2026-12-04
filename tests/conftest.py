@@ -2,4 +2,4 @@
 import os
 import tempfile
 
-os.environ.setdefault("EVALKIT_AUDIT_LOG", os.path.join(tempfile.mkdtemp(prefix="evalkit-audit-"), "audit.jsonl"))
+os.environ.setdefault("ZENSPECTOR_AUDIT_LOG", os.path.join(tempfile.mkdtemp(prefix="zenspector-audit-"), "audit.jsonl"))

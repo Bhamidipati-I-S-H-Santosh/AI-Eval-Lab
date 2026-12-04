@@ -88,7 +88,7 @@
       "database": "sqlite:results\\bench\\published\\20261130-125316\\peak-r3-20261130-125347\\control.db (SQLite 3.45.1)",
       "ram_gb": 15.6,
       "physical_cpus": 10,
-      "evalkit": "0.3.0"
+      "zenspector": "0.3.0"
     },
     "output_dir": "results\\bench\\published\\20261130-125316\\peak-r3-20261130-125347",
     "all_runs_throughput_per_s": [
@@ -191,7 +191,7 @@
       "database": "sqlite:results\\bench\\published\\20261130-125316\\scale-out-r2-20261130-125410\\control.db (SQLite 3.45.1)",
       "ram_gb": 15.6,
       "physical_cpus": 10,
-      "evalkit": "0.3.0"
+      "zenspector": "0.3.0"
     },
     "output_dir": "results\\bench\\published\\20261130-125316\\scale-out-r2-20261130-125410",
     "all_runs_throughput_per_s": [
@@ -294,7 +294,7 @@
       "database": "sqlite:results\\bench\\published\\20261130-125316\\sustained-r2-20261130-125520\\control.db (SQLite 3.45.1)",
       "ram_gb": 15.6,
       "physical_cpus": 10,
-      "evalkit": "0.3.0"
+      "zenspector": "0.3.0"
     },
     "output_dir": "results\\bench\\published\\20261130-125316\\sustained-r2-20261130-125520",
     "all_runs_throughput_per_s": [
@@ -405,7 +405,7 @@
       "database": "sqlite:results\\bench\\published\\20261130-125316\\failover-r3-20261130-125742\\control.db (SQLite 3.45.1)",
       "ram_gb": 15.6,
       "physical_cpus": 10,
-      "evalkit": "0.3.0"
+      "zenspector": "0.3.0"
     },
     "output_dir": "results\\bench\\published\\20261130-125316\\failover-r3-20261130-125742",
     "all_runs_throughput_per_s": [
@@ -508,7 +508,7 @@
       "database": "postgresql://127.0.0.1:52447/postgres (PostgreSQL 16.2 on x86_64-pc-mingw64)",
       "ram_gb": 15.6,
       "physical_cpus": 10,
-      "evalkit": "0.3.0"
+      "zenspector": "0.3.0"
     },
     "output_dir": "results\\bench\\published\\20261130-125316\\peak-postgres-r2-20261130-125822",
     "all_runs_throughput_per_s": [

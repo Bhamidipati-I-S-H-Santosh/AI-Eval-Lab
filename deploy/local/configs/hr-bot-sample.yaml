@@ -12,7 +12,7 @@ system:
   retrieved_map: {id: doc_id, text: content}
   timeout: 30
 dataset:
-  path: /etc/evalkit/sample/sample_cases.jsonl
+  path: /etc/zenspector/sample/sample_cases.jsonl
 abstention: {method: regex}
 run: {repeats: 1, concurrency: 4}
 gates:

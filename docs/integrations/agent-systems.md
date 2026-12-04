@@ -1,9 +1,9 @@
 # Hosted agent systems
 
-These adapters let evalkit test an agent that runs on a cloud agent service.
+These adapters let Zenspector test an agent that runs on a cloud agent service.
 Put one in the `system:` block of your config, the same way you would use
 `type: http` or `type: python`. Each adapter sends a test question to the
-agent through the vendor's own API and turns the reply into evalkit's standard
+agent through the vendor's own API and turns the reply into zenspector's standard
 `AgentResult`:
 
 | field | meaning |
@@ -13,7 +13,7 @@ agent through the vendor's own API and turns the reply into evalkit's standard
 | `retrieved` | documents the agent retrieved or cited (`id`, `text`, `score`, `metadata.cited`) |
 | `prompt_tokens` / `completion_tokens` | token usage, when the service reports it |
 | `latency_s` | wall-clock time for the test case |
-| `error` | set when the run failed, was cancelled, or needs something evalkit cannot provide |
+| `error` | set when the run failed, was cancelled, or needs something Zenspector cannot provide |
 | `raw` | a short summary with ids (thread, run, session, conversation) for debugging |
 
 Multi-turn test cases (`turns:`) use the service's own session: the same thread,
@@ -25,7 +25,7 @@ Every adapter waits for a limited time only. If the service has not answered
 within `timeout` seconds, the adapter raises `TimeoutError`. Where the API
 allows it, the adapter also cancels the run first.
 
-`evalkit plugins health <config>` runs each adapter's `health_check()`. Where the API allows,
+`zenspector plugins health <config>` runs each adapter's `health_check()`. Where the API allows,
 this is a cheap metadata lookup (get the agent, assistant or alias) instead of
 a full question.
 
@@ -144,7 +144,7 @@ system:
 Options: `endpoint`, `agent_id`, `connection_string` (old hub-based projects
 only), `additional_instructions`, `timeout`, `poll_interval`, `delete_threads`,
 `use_create_and_process` (use the SDK's `runs.create_and_process` instead of
-evalkit's polling; this has no time limit), `include_search_content`,
+zenspector's polling; this has no time limit), `include_search_content`,
 `strip_citation_markers`, `auto_approve_tools` (approve MCP tool calls that ask
 for approval).
 
@@ -242,7 +242,7 @@ system:
   location: us-central1
   reasoning_engine_id: "1234567890123456789"
   engine_api: adk
-  user_id: evalkit
+  user_id: zenspector
 ```
 
 **`mode: dialogflow_cx`** covers Dialogflow CX and Vertex AI Agent Builder
@@ -268,7 +268,7 @@ full resource name), `engine_api`, `query_method`, `create_session_method`,
 
 Credentials: Google Application Default Credentials by default (a service
 account key, workload identity, or `gcloud auth application-default login`).
-You can also give any evalkit `auth:` block, for example
+You can also give any Zenspector `auth:` block, for example
 `{type: gcp_service_account}` or `{type: bearer, token: ...}`. From Python you
 can pass an already-authorized session instead (for example
 `google.auth.transport.requests.AuthorizedSession`). The caller needs

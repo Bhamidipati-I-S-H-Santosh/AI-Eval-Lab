@@ -1,11 +1,11 @@
-"""Build a read-only, static demo of the evalkit dashboard for GitHub Pages.
+"""Build a read-only, static demo of the Zenspector dashboard for GitHub Pages.
 
-The dashboard normally talks to the evalkit server. A static host has no server,
+The dashboard normally talks to the Zenspector server. A static host has no server,
 so this script:
 
 1. starts two copies of the mock HR chatbot (examples/mock_http_agent.py): v1
    retrieves 1 passage, v2 retrieves 3;
-2. runs real evaluations against them through an in-process evalkit server
+2. runs real evaluations against them through an in-process Zenspector server
    (no LLM judge, no API keys, nothing leaves the machine);
 3. saves every API response the dashboard reads as a file, plus a manifest;
 4. writes a copy of the dashboard with a small fetch shim that serves those
@@ -46,7 +46,7 @@ SHIM = """<script>
     const raw = typeof input === "string" ? input : input.url;
     if (!/^\\/(api\\/|healthz)/.test(raw)) return realFetch(input, opts);
     if ((opts.method || "GET").toUpperCase() !== "GET")
-      return json(403, {error: "This is a read-only demo of Zenspector. Install it and run `evalkit ui` to start runs and make changes."});
+      return json(403, {error: "This is a read-only demo of Zenspector. Install it and run `zenspector ui` to start runs and make changes."});
     let key = raw; try { key = decodeURIComponent(raw); } catch { /* keep raw */ }
     const e = (await load())[key];
     if (!e) return json(404, {error: "Not included in this demo snapshot."});
@@ -208,7 +208,7 @@ def write_site(out: Path, responses: dict) -> None:
         manifest[key] = {"f": f, "s": r.status_code, "ct": ct}
     (api / "manifest.json").write_text(json.dumps(manifest, indent=0), encoding="utf-8")
 
-    html = (ROOT / "evalkit" / "server" / "static" / "index.html").read_text(encoding="utf-8")
+    html = (ROOT / "zenspector" / "server" / "static" / "index.html").read_text(encoding="utf-8")
     if html.count("<head>") != 1 or html.count("</body>") != 1:
         raise SystemExit("index.html layout changed: cannot insert the demo shim")
     html = html.replace("<head>", "<head>\n" + SHIM, 1).replace("</body>", BANNER + "\n</body>", 1)
@@ -221,12 +221,12 @@ def build(out: Path) -> None:
     import yaml
     from starlette.testclient import TestClient
 
-    from evalkit import audit
-    from evalkit.server.app import create_app
+    from zenspector import audit
+    from zenspector.server.app import create_app
 
     cases_path = ROOT / "examples" / "northwind_cases.jsonl"
     cases = [json.loads(line) for line in cases_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    work = Path(tempfile.mkdtemp(prefix="evalkit-pages-"))
+    work = Path(tempfile.mkdtemp(prefix="zenspector-pages-"))
     agents = [start_agent(1), start_agent(3)]
     try:
         configs = work / "configs"
@@ -235,7 +235,7 @@ def build(out: Path) -> None:
             (configs / f"hr-bot-{ver}.yaml").write_text(yaml.safe_dump(config("hr-bot", url, cases_path)),
                                                        encoding="utf-8")
         cfg = {"storage": {"type": "local", "root": str(work / "runs")}, "configs_dir": str(configs),
-               "datasets_dir": str(work / "datasets"), "database": {"url": f"sqlite:///{(work / 'evalkit.db').as_posix()}"},
+               "datasets_dir": str(work / "datasets"), "database": {"url": f"sqlite:///{(work / 'zenspector.db').as_posix()}"},
                "auth": {"mode": "none"},
                "workers": {"slots": 1, "lease_seconds": 60, "poll_seconds": 0.1, "drain_seconds": 0}}
         with TestClient(create_app(cfg)) as c:

@@ -12,7 +12,7 @@ CycloneDX SBOM attestation and SLSA build provenance. Background:
 | `sigstore-cluster-image-policy.yaml` | [Sigstore policy-controller](https://docs.sigstore.dev/policy-controller/overview/) `ClusterImagePolicy` |
 | `kyverno-verify-images.yaml` | [Kyverno](https://kyverno.io/docs/writing-policies/verify-images/sigstore/) `ClusterPolicy` with `verifyImages` |
 
-Both admit an evalkit image only if:
+Both admit a Zenspector image only if:
 
 1. the signing certificate was issued for the workflow
    `Bhamidipati-I-S-H-Santosh/AI-Eval-Lab/.github/workflows/supply-chain.yml`
@@ -47,7 +47,7 @@ cosign verify --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISS
 # 2. SBOM attestation: verify it, then extract the CycloneDX document
 cosign verify-attestation --type cyclonedx \
   --certificate-identity "$IDENTITY" --certificate-oidc-issuer "$ISSUER" "$REF" \
-  | jq -r '.payload' | base64 -d | jq '.predicate' > evalkit-sbom.cdx.json
+  | jq -r '.payload' | base64 -d | jq '.predicate' > zenspector-sbom.cdx.json
 
 # 3. SLSA build provenance (GitHub artifact attestations)
 gh attestation verify "oci://$REF" --repo Bhamidipati-I-S-H-Santosh/AI-Eval-Lab \

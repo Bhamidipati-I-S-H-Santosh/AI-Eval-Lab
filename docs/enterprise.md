@@ -7,8 +7,8 @@ the shared audit trail. All of it lives in one **control-plane database**:
 ```yaml
 # server.yaml
 database:
-  url: ${secret:evalkit-db-url}     # postgresql://user:pass@host:5432/evalkit  (several servers)
-                                    # sqlite:////data/runs/_platform/evalkit.db (one host; the default)
+  url: ${secret:zenspector-db-url}     # postgresql://user:pass@host:5432/zenspector  (several servers)
+                                    # sqlite:////data/runs/_platform/zenspector.db (one host; the default)
 workers: {enabled: true, slots: 2, lease_seconds: 60, drain_seconds: 60, max_attempts: 3}
 review: {threshold: 0.5, min_n: 20}
 ```
@@ -17,8 +17,8 @@ Tables are created and migrated automatically (`schema_migrations`). Several
 servers may start at once; migrations run under a database lock.
 
 **Safety guard.** A PostgreSQL URL pointing at `localhost:5432` is refused
-unless `EVALKIT_ALLOW_LOCAL_5432=1`. Developer machines often run an unrelated
-PostgreSQL there, and evalkit must never create its tables in it by accident.
+unless `ZENSPECTOR_ALLOW_LOCAL_5432=1`. Developer machines often run an unrelated
+PostgreSQL there, and Zenspector must never create its tables in it by accident.
 `deploy/docker-compose.yml` publishes the platform's own database on host port 5433.
 
 ## 1. Distributed jobs
@@ -40,7 +40,7 @@ Run workers inside the API (`workers.enabled: true`, default) and/or as
 separate processes, scaled independently:
 
 ```bash
-python -m evalkit worker --config server.yaml --slots 4        # drains on Ctrl+C / SIGTERM
+python -m zenspector worker --config server.yaml --slots 4        # drains on Ctrl+C / SIGTERM
 ```
 
 Helm: `workers.replicaCount` (a Deployment plus a PodDisruptionBudget;
@@ -156,7 +156,7 @@ registers a dev version in the `default` project.
 
 With a control-plane database, audit events go to its `audit_events` table:
 one hash chain shared by every server and worker. Appends are serialized by a
-database lock; `python -m evalkit audit-verify --db URL` and the Audit page
+database lock; `python -m zenspector audit-verify --db URL` and the Audit page
 check the chain. Without a database, the file log works as before.
 
 ## Operations

@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evalkit.bench import run_bench  # noqa: E402
+from zenspector.bench import run_bench  # noqa: E402
 
 
 def embedded_postgres() -> str | None:
@@ -31,7 +31,7 @@ def embedded_postgres() -> str | None:
     os.environ["PATH"] = str(binp) + os.pathsep + os.environ.get("PATH", "")
     if os.name == "nt":
         os.environ.setdefault("PSYCOPG_IMPL", "python")
-    srv = pgserver.get_server(tempfile.mkdtemp(prefix="evalkit-bench-pg-"), cleanup_mode="stop")
+    srv = pgserver.get_server(tempfile.mkdtemp(prefix="zenspector-bench-pg-"), cleanup_mode="stop")
     embedded_postgres.srv = srv
     return srv.get_uri()
 

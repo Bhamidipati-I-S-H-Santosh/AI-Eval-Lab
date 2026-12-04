@@ -1,6 +1,6 @@
 # Supply-chain and SAST tools, used by scripts/supply_chain_check.py and
 # .github/workflows/supply-chain.yml. Install them in their OWN virtualenv,
-# not in the evalkit environment, so the scanners do not end up in the SBOM:
+# not in the zenspector environment, so the scanners do not end up in the SBOM:
 #
 #   python -m venv .venv-security
 #   .venv-security/bin/pip install -r requirements-security.txt      (Windows: .venv-security\Scripts\pip)

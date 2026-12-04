@@ -120,14 +120,14 @@ jobs:
           context: .
           load: true
           push: false
-          tags: evalkit:scan
+          tags: zenspector:scan
           build-args: |
             EXTRAS=${{ env.EXTRAS }}
             VCS_REF=${{ github.sha }}
       - name: Container SBOM (CycloneDX, syft)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          image: evalkit:scan
+          image: zenspector:scan
           format: cyclonedx-json
           output-file: sbom-image.cdx.json
           artifact-name: sbom-image.cdx.json
@@ -137,7 +137,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
-          image-ref: evalkit:scan
+          image-ref: zenspector:scan
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"

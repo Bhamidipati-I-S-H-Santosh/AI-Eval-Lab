@@ -12,33 +12,33 @@ parameters:
 pool: {vmImage: ubuntu-latest}
 
 variables:
-  - group: evalkit-secrets          # LLM keys etc. (link to Key Vault)
+  - group: zenspector-secrets          # LLM keys etc. (link to Key Vault)
 
 steps:
   - task: UsePythonVersion@0
     inputs: {versionSpec: "3.12"}
-  - script: pip install "evalkit[${{ parameters.extras }}]"
-    displayName: Install evalkit
+  - script: pip install "zenspector[${{ parameters.extras }}]"
+    displayName: Install zenspector
   - task: DownloadPipelineArtifact@2
     displayName: Baseline from main
     continueOnError: true
     inputs: {source: specific, project: $(System.TeamProjectId), pipeline: $(System.DefinitionId),
-             runVersion: latestFromBranch, runBranch: refs/heads/main, artifact: evalkit-run, path: baseline}
+             runVersion: latestFromBranch, runBranch: refs/heads/main, artifact: zenspector-run, path: baseline}
   - task: AzureCLI@2
     displayName: Run evaluation
     inputs:
-      azureSubscription: evalkit-wif          # workload identity federation service connection
+      azureSubscription: zenspector-wif          # workload identity federation service connection
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |
         set +e
-        evalkit validate "${{ parameters.config }}"
-        evalkit run "${{ parameters.config }}" --run-id "ado-$(Build.BuildId)" | tee run.log
+        zenspector validate "${{ parameters.config }}"
+        zenspector run "${{ parameters.config }}" --run-id "ado-$(Build.BuildId)" | tee run.log
         echo "##vso[task.setvariable variable=EVAL_STATUS]${PIPESTATUS[0]}"
         echo "##vso[task.setvariable variable=EVAL_DIR]$(grep -oP 'Report: \K.*(?=/report.md)' run.log | tail -1)"
   - script: |
       if [ -f baseline/report.json ]; then
-        evalkit compare baseline "$(EVAL_DIR)" --fail-on-regression --metrics "${{ parameters.watchMetrics }}"
+        zenspector compare baseline "$(EVAL_DIR)" --fail-on-regression --metrics "${{ parameters.watchMetrics }}"
       else
         echo "No baseline yet; skipping regression gate."
       fi
@@ -46,6 +46,6 @@ steps:
     condition: eq(variables['Build.Reason'], 'PullRequest')
   - task: PublishPipelineArtifact@1
     condition: always()
-    inputs: {targetPath: $(EVAL_DIR), artifact: evalkit-run}
+    inputs: {targetPath: $(EVAL_DIR), artifact: zenspector-run}
   - script: exit $(EVAL_STATUS)
     displayName: Threshold gates

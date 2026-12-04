@@ -8,8 +8,8 @@ import pytest
 pytest.importorskip("starlette")
 pytest.importorskip("httpx")
 
-from evalkit.otel import normalize_spans, parse_otlp  # noqa: E402
-from evalkit.server import gateway as gw  # noqa: E402
+from zenspector.otel import normalize_spans, parse_otlp  # noqa: E402
+from zenspector.server import gateway as gw  # noqa: E402
 from tests.test_connections import ADMIN, RUNNER, h, make
 
 INGEST = RUNNER       # runner keys may send conversations in  # noqa: E402

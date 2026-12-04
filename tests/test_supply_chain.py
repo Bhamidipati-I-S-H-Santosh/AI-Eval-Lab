@@ -168,7 +168,7 @@ def test_bandit_baseline_entries_have_reasons():
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
     assert data["gate"] == {"min_severity": "MEDIUM", "min_confidence": "MEDIUM"}
     for e in data["accepted"]:
-        assert e["file"].startswith("evalkit/") and re.fullmatch(r"B\d{3}", e["test_id"])
+        assert e["file"].startswith("zenspector/") and re.fullmatch(r"B\d{3}", e["test_id"])
         assert len(e["reason"]) > 30
 
 
@@ -176,7 +176,7 @@ def test_bandit_gate_counts_per_file_and_ignores_low_findings(tmp_path, monkeypa
     """A second finding of a baselined type in the same file must fail; LOW and
     low-confidence findings must not."""
     mod = _load_script()
-    target = mod.REPO / "evalkit" / "embeddings.py"
+    target = mod.REPO / "zenspector" / "embeddings.py"
 
     def issue(test_id, sev="HIGH", conf="HIGH", line=1):
         return {"filename": str(target), "test_id": test_id, "issue_severity": sev,
@@ -191,7 +191,7 @@ def test_bandit_gate_counts_per_file_and_ignores_low_findings(tmp_path, monkeypa
 
     baseline = tmp_path / "b.json"
     baseline.write_text(json.dumps({"accepted": [
-        {"file": "evalkit/embeddings.py", "test_id": "B324", "count": 1, "reason": "feature hashing"}]}))
+        {"file": "zenspector/embeddings.py", "test_id": "B324", "count": 1, "reason": "feature hashing"}]}))
     args = mod.parse_args(["--checks", "bandit", "--bandit-baseline", str(baseline), "--out", str(tmp_path)])
 
     monkeypatch.setattr(mod, "run", fake_bandit([issue("B324"), issue("B110", "LOW"), issue("B608", "MEDIUM", "LOW")]))
@@ -202,15 +202,15 @@ def test_bandit_gate_counts_per_file_and_ignores_low_findings(tmp_path, monkeypa
     res = mod.check_bandit(args, tmp_path)
     assert res["status"] == "findings" and len(res["new_issues"]) == 2   # cannot tell which one is new
 
-    baseline.write_text(json.dumps({"accepted": [{"file": "evalkit/embeddings.py", "test_id": "B324"}]}))
+    baseline.write_text(json.dumps({"accepted": [{"file": "zenspector/embeddings.py", "test_id": "B324"}]}))
     with pytest.raises(ValueError, match="reason"):
         mod.check_bandit(args, tmp_path)
 
 
-def test_pip_audit_ignores_the_unrelated_pypi_evalkit_and_dedupes(tmp_path, monkeypatch):
+def test_pip_audit_ignores_the_unrelated_pypi_zenspector_and_dedupes(tmp_path, monkeypatch):
     mod = _load_script()
     report = {"dependencies": [
-        {"name": "evalkit", "version": "0.2.0", "vulns": [{"id": "X-1", "fix_versions": ["9"]}]},
+        {"name": "zenspector", "version": "0.2.0", "vulns": [{"id": "X-1", "fix_versions": ["9"]}]},
         {"name": "pip", "version": "24.0", "vulns": [
             {"id": "PYSEC-1", "aliases": ["CVE-1"], "fix_versions": ["26.2"]},
             {"id": "PYSEC-1", "aliases": ["GHSA-1"], "fix_versions": ["26.2.0"]}]},
@@ -222,7 +222,7 @@ def test_pip_audit_ignores_the_unrelated_pypi_evalkit_and_dedupes(tmp_path, monk
 
     monkeypatch.setattr(mod, "run", run)
     res = mod._audit(["pip-audit"], tmp_path / "a.json")
-    assert res["status"] == "findings" and res["ignored_local_project"] == ["evalkit"]
+    assert res["status"] == "findings" and res["ignored_local_project"] == ["zenspector"]
     (v,) = res["vulnerabilities"]
     assert v["package"] == "pip" and v["aliases"] == ["CVE-1", "GHSA-1"] and v["fix_versions"] == ["26.2", "26.2.0"]
     assert res["skipped"] == [{"name": "local-thing", "reason": "not on PyPI"}]
@@ -244,6 +244,6 @@ def test_dockerfile_keeps_contract_with_eval_container_job():
     df = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "ARG PYTHON_VERSION=3.12" in df and 'ARG EXTRAS="server,openai"' in df
     assert "--uid 10001" in df and "USER 10001:10001" in df
-    assert 'ENTRYPOINT ["evalkit"]' in df and "EXPOSE 8080" in df and "/healthz" in df
+    assert 'ENTRYPOINT ["zenspector"]' in df and "EXPOSE 8080" in df and "/healthz" in df
     for label in ("source", "revision", "version"):
         assert f"org.opencontainers.image.{label}=" in df

@@ -1,4 +1,4 @@
-# Scores each conversation agents send to evalkit (POST /v1/traces) a few seconds after it
+# Scores each conversation agents send to zenspector (POST /v1/traces) a few seconds after it
 # arrives, and once an hour adds a trend window (with regression alerts).
 # Run by the `monitor` service in deploy/local/docker-compose.yml; results appear on
 # the dashboard's Monitoring page. Kept outside configs/ so it is not offered as a run.

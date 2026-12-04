@@ -1,4 +1,4 @@
-# OpenTelemetry Collector: receive OTLP from your agents, forward GenAI traces to evalkit.
+# OpenTelemetry Collector: receive OTLP from your agents, forward GenAI traces to zenspector.
 receivers:
   otlp:
     protocols:
@@ -15,15 +15,15 @@ processors:
         - 'attributes["gen_ai.operation.name"] == nil and attributes["openinference.span.kind"] == nil and attributes["traceloop.span.kind"] == nil'
 
 exporters:
-  otlphttp/evalkit:
-    traces_endpoint: http://evalkit:8080/v1/traces
+  otlphttp/zenspector:
+    traces_endpoint: http://zenspector:8080/v1/traces
     encoding: json
     headers:
-      x-api-key: ${env:EVALKIT_INGEST_KEY}
+      x-api-key: ${env:ZENSPECTOR_INGEST_KEY}
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
       processors: [filter/genai, batch]
-      exporters: [otlphttp/evalkit]
+      exporters: [otlphttp/zenspector]

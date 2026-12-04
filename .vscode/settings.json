@@ -6,7 +6,7 @@
   "files.exclude": {
     "**/__pycache__": true,
     ".pytest_cache": true,
-    ".evalkit_cache": true
+    ".zenspector_cache": true
   },
   "python.terminal.useEnvFile": true
 }

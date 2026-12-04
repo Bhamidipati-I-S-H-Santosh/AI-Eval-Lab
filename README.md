@@ -3,7 +3,7 @@
 <p align="center"><b>Evaluation and monitoring for AI agents</b></p>
 
 **Zenspector** is a self-hosted platform for evaluating AI agents, RAG systems and
-vector databases. Its Python package and command line are named `evalkit`. Connect a system from the dashboard (or describe it in YAML),
+vector databases. Its Python package and command line are named `zenspector`. Connect a system from the dashboard (or describe it in YAML),
 run it against a versioned test set, and get scores with confidence intervals,
 pass/fail gates, traces and a case-by-case comparison with the previous version.
 
@@ -20,7 +20,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env        # a free Groq or Gemini key, or Ollama; only needed for LLM judges
-python -m evalkit ui        # dashboard at http://127.0.0.1:8765
+python -m zenspector ui        # dashboard at http://127.0.0.1:8765
 ```
 
 On Windows, set `PYTHONUTF8=1` first (PowerShell: `$env:PYTHONUTF8=1`).
@@ -33,7 +33,7 @@ Then, in the dashboard:
 
 1. **Connections**: press **Connect** on your agent (an HTTP API, OpenAI,
    Azure AI Foundry, Bedrock, Vertex, Copilot Studio or an MCP tool server),
-   fill in the form, and evalkit sends it one test request.
+   fill in the form, and Zenspector sends it one test request.
 2. **Datasets**: upload your test questions as JSONL.
 3. **New run**: choose the agent, an optional judge model and the dataset.
 
@@ -46,13 +46,13 @@ The same runs work from the command line with a YAML config:
 
 ```bash
 python examples/mock_http_agent.py                       # start the demo bot, then in another terminal:
-python -m evalkit run examples/sample/sample_mock.yaml   # 10 cases against it, no API key needed
-python -m evalkit run examples/northwind.yaml            # Python agent + injection attacks
-python -m evalkit run examples/qdrant_retrieval.yaml     # a vector database on its own
-python -m evalkit compare results/evalkit/<run_a> results/evalkit/<run_b>
+python -m zenspector run examples/sample/sample_mock.yaml   # 10 cases against it, no API key needed
+python -m zenspector run examples/northwind.yaml            # Python agent + injection attacks
+python -m zenspector run examples/qdrant_retrieval.yaml     # a vector database on its own
+python -m zenspector compare results/zenspector/<run_a> results/zenspector/<run_b>
 ```
 
-See [EVALKIT.md](EVALKIT.md) to connect your own system in code and
+See [ZENSPECTOR.md](ZENSPECTOR.md) to connect your own system in code and
 [docs/azure-quickstart.md](docs/azure-quickstart.md) for an Azure AI Foundry agent.
 
 ## The dashboard
@@ -82,7 +82,7 @@ Built to work across clouds, model vendors and agent frameworks ([docs/index.md]
   [docs/verification-status.md](docs/verification-status.md) says which were run
   against live services and which are tested with fakes only.
 - **Scale:** a durable job queue in PostgreSQL (or SQLite on one host) shared by
-  any number of API servers and `evalkit worker` processes, with leases,
+  any number of API servers and `zenspector worker` processes, with leases,
   failover, cancel, priorities, and resumable, sharded runs.
 - **Trustworthy results:** confidence intervals, paired significance tests,
   versioned datasets with dev / validation / blind splits and leakage checks,
@@ -118,7 +118,6 @@ Built to work across clouds, model vendors and agent frameworks ([docs/index.md]
 - **Tool-calling agent** (`src/agent.py`): searches policies, reads documents and
   uses a calculator, with a prompt-injection guard. The tools are also exposed
   over MCP (`mcp_server.py`).
-- **Demo app:** `streamlit run app.py`.
 
 Measured with `openai/gpt-oss-120b` on Groq as both generator and judge. How each
 number was reached is in [docs/experiment-history.md](docs/experiment-history.md).
@@ -141,7 +140,7 @@ Limits:
 ## Project layout
 
 ```
-evalkit/              the evaluation platform (installable package: pyproject.toml)
+zenspector/              the evaluation platform (installable package: pyproject.toml)
   runner.py engine.py   durable, resumable, sharded runs; budgets, rate limits, retries
   metrics.py judge.py   metrics and LLM judge; abstention.py, kb_check.py
   adapters/ providers/  agents (Python, HTTP, MCP, cloud services, frameworks), retrievers, models
@@ -150,7 +149,7 @@ evalkit/              the evaluation platform (installable package: pyproject.to
   storage/ secrets.py auth.py otel/ identity.py privacy.py audit.py monitor.py bench.py
 examples/             configs and adapters (sample set, HTTP bot, Python agent, Qdrant, Azure)
 src/ data/            the example RAG pipeline and agent, policy documents, golden set, attacks
-app.py mcp_server.py  Streamlit demo app; the agent's tools over MCP
+mcp_server.py         the agent's tools over MCP
 scripts/              load-test suite, supply-chain check, dashboard demo build
 deploy/               Docker compose, Helm chart, CI templates, OTel Collector, server config
 docs/                 platform documentation and experiment history

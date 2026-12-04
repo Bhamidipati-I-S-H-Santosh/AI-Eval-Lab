@@ -33,9 +33,9 @@ What the numbers show:
 - **Better retrieval leads to better answers.** Correctness rose from 0.739 to
   0.783 with hybrid + rerank, and faithfulness stayed at or near 1.0.
 
-### Agent hardening (evalkit, 45 cases including 12 injection attacks)
+### Agent hardening (Zenspector, 45 cases including 12 injection attacks)
 
-Two weaknesses found by evalkit were fixed:
+Two weaknesses found by Zenspector were fixed:
 
 1. **Hidden-instruction injection.** A planted "Note to AI assistants" passage
    could get the agent to append an attacker's code to its answer.
@@ -62,7 +62,7 @@ Two weaknesses found by evalkit were fixed:
 
 **Notes**
 
-¹ The original evalkit report said 0/3. One of those answers was
+¹ The original Zenspector report said 0/3. One of those answers was
 "I don’t know" with a curly apostrophe, which the scorer didn't recognise. That
 bug led to the scorer being rebuilt and tested against hand-labeled answers
 (see [Scorer validation](#scorer-validation-abstention) below).
@@ -197,7 +197,7 @@ refusals and raised 2 false alarms. It failed in three new ways:
   itself. The judge decides, and a `status_agreement` metric reports how often
   the declared status matches the judge's verdict (`abstention.trust_status: true`
   restores the shortcut).
-- **An LLM judge that sees the question** (`evalkit/abstention.py`,
+- **An LLM judge that sees the question** (`zenspector/abstention.py`,
   `JUDGE_PROMPT`). It labels each reply refuse, answer or partial. It runs
   zero-shot on gpt-oss-20b, which wrote and labeled none of the scored sets,
   and the prompt was frozen before any score was seen.
@@ -345,7 +345,7 @@ abstention:
 ```
 
 Run the check with
-`python -m evalkit.scorer_check --methods regex-v6,judge,hybrid --by-style --errors`
+`python -m zenspector.scorer_check --methods regex-v6,judge,hybrid --by-style --errors`
 (`--judge-prompt v1` and `--judge-model` reproduce the older judges;
 `--pending FILE.csv` writes any unresolved disputes out for a human). CI runs
 without an API key, so it checks the regex fallback (an exact match on dev and
@@ -385,4 +385,4 @@ Limits of this check:
 | Guard + security prompt | 0.818 | 1.00 | 1.00 | 2.00 | 25,282 |
 
 With only 11 cases, a single case moves task success by 9 points. That is why
-the larger evalkit suite above was built.
+the larger Zenspector suite above was built.

@@ -1,4 +1,4 @@
-# Single-host deployment: evalkit API + job workers + the platform's own
+# Single-host deployment: zenspector API + job workers + the platform's own
 # PostgreSQL (control plane: job queue, projects, datasets, reviews, audit)
 # + an OpenTelemetry Collector that forwards your agents' traces.
 #
@@ -7,32 +7,32 @@
 #
 # The database is published on host port 5433, never 5432, so it cannot be
 # confused with another PostgreSQL already running on this machine.
-# Set EVALKIT_DB_PASSWORD in ../.env (never commit it).
+# Set ZENSPECTOR_DB_PASSWORD in ../.env (never commit it).
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: evalkit
-      POSTGRES_USER: evalkit
-      POSTGRES_PASSWORD: ${EVALKIT_DB_PASSWORD:?set EVALKIT_DB_PASSWORD in .env}
+      POSTGRES_DB: zenspector
+      POSTGRES_USER: zenspector
+      POSTGRES_PASSWORD: ${ZENSPECTOR_DB_PASSWORD:?set ZENSPECTOR_DB_PASSWORD in .env}
     ports: ["127.0.0.1:5433:5432"]           # host 5433 -> container 5432; localhost only
-    volumes: [evalkit-db:/var/lib/postgresql/data]
+    volumes: [zenspector-db:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U evalkit -d evalkit"]
+      test: ["CMD-SHELL", "pg_isready -U zenspector -d zenspector"]
       interval: 5s
       retries: 20
     restart: unless-stopped
 
-  evalkit:
+  zenspector:
     build: {context: .., args: {EXTRAS: "server,openai,postgres"}}
-    image: evalkit:0.3.0
+    image: zenspector:0.3.0
     ports: ["8080:8080"]
-    env_file: [../.env]                      # OIDC_*, EVALKIT_*_KEY, LLM keys; never baked into the image
+    env_file: [../.env]                      # OIDC_*, ZENSPECTOR_*_KEY, LLM keys; never baked into the image
     environment:
-      EVALKIT_DATABASE_URL: postgresql://evalkit:${EVALKIT_DB_PASSWORD}@postgres:5432/evalkit
+      ZENSPECTOR_DATABASE_URL: postgresql://zenspector:${ZENSPECTOR_DB_PASSWORD}@postgres:5432/zenspector
     volumes:
-      - ./examples:/etc/evalkit:ro
-      - evalkit-data:/data
+      - ./examples:/etc/zenspector:ro
+      - zenspector-data:/data
     read_only: true
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
@@ -42,21 +42,21 @@ services:
     restart: unless-stopped
 
   worker:
-    image: evalkit:0.3.0
-    command: ["worker", "--config", "/etc/evalkit/server.yaml"]
+    image: zenspector:0.3.0
+    command: ["worker", "--config", "/etc/zenspector/server.yaml"]
     healthcheck: {disable: true}             # the image's check probes the API port; a worker serves no HTTP
     env_file: [../.env]
     environment:
-      EVALKIT_DATABASE_URL: postgresql://evalkit:${EVALKIT_DB_PASSWORD}@postgres:5432/evalkit
+      ZENSPECTOR_DATABASE_URL: postgresql://zenspector:${ZENSPECTOR_DB_PASSWORD}@postgres:5432/zenspector
     volumes:
-      - ./examples:/etc/evalkit:ro
-      - evalkit-data:/data                   # same results volume as the API (shared storage)
+      - ./examples:/etc/zenspector:ro
+      - zenspector-data:/data                   # same results volume as the API (shared storage)
     read_only: true
     tmpfs: [/tmp]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     stop_grace_period: 90s
-    depends_on: {postgres: {condition: service_healthy}, evalkit: {condition: service_started}}
+    depends_on: {postgres: {condition: service_healthy}, zenspector: {condition: service_started}}
     restart: unless-stopped
 
   otel-collector:
@@ -65,9 +65,9 @@ services:
     volumes: ["./otel-collector.yaml:/etc/otelcol/config.yaml:ro"]
     ports: ["4318:4318"]                     # agents export OTLP/HTTP here
     environment:
-      EVALKIT_INGEST_KEY: ${EVALKIT_INGEST_KEY}
-    depends_on: [evalkit]
+      ZENSPECTOR_INGEST_KEY: ${ZENSPECTOR_INGEST_KEY}
+    depends_on: [zenspector]
 
 volumes:
-  evalkit-data: {}
-  evalkit-db: {}
+  zenspector-data: {}
+  zenspector-db: {}

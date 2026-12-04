@@ -1,0 +1,43 @@
+{{- range $job := list "monitor" "retention" "backup" }}
+{{- $cfg := index $.Values $job }}
+{{- if and $cfg.enabled (or (ne $job "monitor") $cfg.config) }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "zenspector.fullname" $ }}-{{ $job }}
+  labels: {{- include "zenspector.labels" $ | nindent 4 }}
+spec:
+  schedule: {{ $cfg.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            {{- include "zenspector.selectorLabels" $ | nindent 12 }}
+            {{- with $.Values.podLabels }}{{ toYaml . | nindent 12 }}{{ end }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "zenspector.serviceAccountName" $ }}
+          securityContext: {{- toYaml $.Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: {{ $job }}
+              image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+              {{- if eq $job "monitor" }}
+              args: ["monitor", "/etc/zenspector/configs/{{ $cfg.config }}"]
+              {{- else if eq $job "retention" }}
+              args: ["retention", "--config", "/etc/zenspector/server.yaml"]
+              {{- else }}
+              args: ["backup", "--config", "/etc/zenspector/server.yaml", "--out", "{{ $cfg.path }}", "--keep", "{{ $cfg.keep }}"]
+              {{- end }}
+              {{- include "zenspector.envFrom" $ | nindent 14 }}
+              {{- include "zenspector.mounts" $ | nindent 14 }}
+              securityContext: {{- toYaml $.Values.securityContext | nindent 16 }}
+              resources: {{- toYaml $.Values.resources | nindent 16 }}
+          {{- include "zenspector.volumes" $ | nindent 10 }}
+---
+{{- end }}
+{{- end }}

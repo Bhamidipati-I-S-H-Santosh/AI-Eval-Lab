@@ -1,10 +1,10 @@
 """A tiny fake 'company chatbot' with an HTTP API, so you can try the HTTP
 adapter without deploying anything. No LLM: it returns the best-matching
-passage. Its JSON shape is deliberately different from evalkit's, to show
+passage. Its JSON shape is deliberately different from zenspector's, to show
 that the adapter maps fields by config.
 
   python examples/mock_http_agent.py          # serves on http://localhost:8766/chat
-  python -m evalkit run examples/http_agent.yaml
+  python -m zenspector run examples/http_agent.yaml
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from evalkit.adapters.folder import FolderRetrieverAdapter  # noqa: E402
+from zenspector.adapters.folder import FolderRetrieverAdapter  # noqa: E402
 
 DOCS = FolderRetrieverAdapter(str(Path(__file__).resolve().parent.parent / "data" / "docs"))
 

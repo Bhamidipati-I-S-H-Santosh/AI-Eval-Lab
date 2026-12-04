@@ -4,7 +4,7 @@
 .venv-local
 .env
 **/.env
-.evalkit_cache
+.zenspector_cache
 .pytest_cache
 **/__pycache__
 results
@@ -14,6 +14,5 @@ src
 examples
 tests
 docs
-app.py
 mcp_server.py
 deploy/helm

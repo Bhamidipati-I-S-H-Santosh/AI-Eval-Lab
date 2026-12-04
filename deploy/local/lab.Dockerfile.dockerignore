@@ -4,7 +4,7 @@
 .venv-local
 .env
 **/.env
-.evalkit_cache
+.zenspector_cache
 .pytest_cache
 **/__pycache__
 results

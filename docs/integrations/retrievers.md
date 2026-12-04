@@ -1,6 +1,6 @@
 # Retriever integrations
 
-A retriever plugin wraps a search backend so evalkit can:
+A retriever plugin wraps a search backend so Zenspector can:
 
 - score retrieval quality on its own (`RetrieverAsAgent`: hit rate, source recall, MRR...),
 - generate test questions from sampled documents (`sample()`),
@@ -11,12 +11,12 @@ source (file name, URL, document id), the plugin puts it in `metadata["source"]`
 `source_recall` metric matches a test case's `expected_sources` against `doc.id`, an `"id#"` prefix
 of `doc.id`, or `metadata["source"]`.
 
-**Data flow.** evalkit sends queries straight from where it runs to *your* search service, using
+**Data flow.** Zenspector sends queries straight from where it runs to *your* search service, using
 credentials you supply. No documents or queries pass through any third party. When a vector mode
-embeds the query locally (`embedder:`), the embedding model runs where evalkit runs (or calls the
+embeds the query locally (`embedder:`), the embedding model runs where Zenspector runs (or calls the
 embedding endpoint you configured).
 
-**Embedders.** Vector modes embed the query with `embedder:` (see `evalkit/embeddings.py`:
+**Embedders.** Vector modes embed the query with `embedder:` (see `zenspector/embeddings.py`:
 `sentence-transformers:<model>`, `openai:<model>`, `module:function`, `hash:<dim>` for tests). It
 **must** be the same model, with the same dimensions, that built the index. Modes that let the
 service vectorize (Weaviate `near_text`, Azure integrated vectorization) need no embedder.
@@ -35,7 +35,7 @@ injected client. A missing SDK raises `PluginDependencyError` with the `pip inst
 | `azure_ai_search` | Azure AI Search | `requests` | keyword, vector, hybrid, semantic | yes |
 | `vertex_search` | Vertex AI Search (Discovery Engine) | `requests` (+ `google-auth` for default auth) | engine ranking | with `data_store_id` |
 
-Every plugin implements `health_check()` (run by `python -m evalkit plugins health CONFIG`) with a cheap probe,
+Every plugin implements `health_check()` (run by `python -m zenspector plugins health CONFIG`) with a cheap probe,
 and `close()`. Injected clients/sessions/connections are left open for their owner to close.
 
 ---
@@ -212,7 +212,7 @@ retriever:
   - Microsoft Entra ID: `auth: { type: entra_id }` (uses `DefaultAzureCredential`; the scope
     defaults to `https://search.azure.com/.default`). The identity needs the **Search Index Data
     Reader** role and the service must have role-based access enabled.
-  - Any other evalkit auth block (e.g. `oauth2_client_credentials` with that scope).
+  - Any other Zenspector auth block (e.g. `oauth2_client_credentials` with that scope).
 - **Modes:** `keyword` (`search`), `vector` (`vectorQueries` only), `hybrid` (both; Azure fuses
   them with RRF), `semantic` (`queryType: semantic`, `semanticConfiguration`, extractive captions;
   adds `vectorQueries` too when `vector_fields` is set).
@@ -271,7 +271,7 @@ Azure AI Search, Vertex AI Search). See `tests/test_retrievers.py` for fakes tha
 service's response shapes.
 
 ```python
-from evalkit.plugins import REGISTRY
+from zenspector.plugins import REGISTRY
 r = REGISTRY.build("retriever", {"type": "pinecone", "index_name": "docs", "embedder": "hash:256",
                                  "index": my_fake_index})
 ```

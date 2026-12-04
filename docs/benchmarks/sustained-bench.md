@@ -10,7 +10,7 @@
 - **database**: sqlite:results\bench\published\20261130-125316\sustained-r2-20261130-125520\control.db (SQLite 3.45.1)
 - **ram_gb**: 15.6
 - **physical_cpus**: 10
-- **evalkit**: 0.3.0
+- **zenspector**: 0.3.0
 
 ## Configuration
 

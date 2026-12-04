@@ -10,7 +10,7 @@
 - **database**: postgresql://127.0.0.1:52447/postgres (PostgreSQL 16.2 on x86_64-pc-mingw64)
 - **ram_gb**: 15.6
 - **physical_cpus**: 10
-- **evalkit**: 0.3.0
+- **zenspector**: 0.3.0
 
 ## Configuration
 

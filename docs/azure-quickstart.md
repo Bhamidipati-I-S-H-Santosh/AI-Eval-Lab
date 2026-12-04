@@ -62,7 +62,7 @@ can. A model grading its own answers tends to be generous.
 Check what's still missing at any time:
 
 ```powershell
-python -m evalkit validate examples/azure/agent.yaml
+python -m zenspector validate examples/azure/agent.yaml
 ```
 
 Until everything is set, this prints one list of the missing settings.
@@ -87,7 +87,7 @@ remain). Aim for 20–50 questions your users really ask:
 Or draft questions from the index, then review every one:
 
 ```powershell
-python -m evalkit generate examples/azure/agent.yaml --n 30 --unanswerable 5 --out examples/azure/cases.jsonl
+python -m zenspector generate examples/azure/agent.yaml --n 30 --unanswerable 5 --out examples/azure/cases.jsonl
 ```
 
 `examples/azure/cases.jsonl` is git-ignored, so internal content isn't committed.
@@ -95,7 +95,7 @@ python -m evalkit generate examples/azure/agent.yaml --n 30 --unanswerable 5 --o
 ## 4. Check the connections
 
 ```powershell
-python -m evalkit plugins health examples/azure/agent.yaml
+python -m zenspector plugins health examples/azure/agent.yaml
 ```
 
 This probes the agent, the search index and the judge without running any tests.
@@ -103,7 +103,7 @@ This probes the agent, the search index and the judge without running any tests.
 ## 5. Try three questions and read the raw output
 
 ```powershell
-python -m evalkit smoke examples/azure/agent.yaml --n 3
+python -m zenspector smoke examples/azure/agent.yaml --n 3
 ```
 
 This is the most important step on a first connection. Check that:
@@ -117,8 +117,8 @@ This is the most important step on a first connection. Check that:
 ## 6. Run
 
 ```powershell
-python -m evalkit run examples/azure/knowledge_base.yaml   # the index on its own (fast, no judge)
-python -m evalkit run examples/azure/agent.yaml            # the agent end to end
+python -m zenspector run examples/azure/knowledge_base.yaml   # the index on its own (fast, no judge)
+python -m zenspector run examples/azure/agent.yaml            # the agent end to end
 ```
 
 Each run opens the dashboard on its results. Click any question to see the

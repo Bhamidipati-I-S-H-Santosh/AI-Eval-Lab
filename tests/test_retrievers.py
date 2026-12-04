@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from evalkit.errors import ConfigError, PluginDependencyError
-from evalkit.plugins import REGISTRY
-from evalkit.types import RetrievedDoc
+from zenspector.errors import ConfigError, PluginDependencyError
+from zenspector.plugins import REGISTRY
+from zenspector.types import RetrievedDoc
 
 EMB = "hash:16"
 
@@ -88,7 +88,7 @@ class FakeConn:
 
 
 def _pg(conn, **kw):
-    from evalkit.adapters.retrievers.pgvector import PgVectorRetriever
+    from zenspector.adapters.retrievers.pgvector import PgVectorRetriever
     opts = dict(table="public.chunks", text_column="content", metadata_columns=["title"],
                 source_column="url", embedder=EMB, connection=conn)
     opts.update(kw)
@@ -198,7 +198,7 @@ def test_pinecone_via_registry_search_mapping_and_filter():
 
 
 def test_pinecone_id_field_dict_response_sample_health():
-    from evalkit.adapters.retrievers.pinecone import PineconeRetriever
+    from zenspector.adapters.retrievers.pinecone import PineconeRetriever
 
     class DictIndex(FakePineconeIndex):
         def query(self, **kw):
@@ -294,7 +294,7 @@ class FakeWeaviateClient:
 
 
 def test_weaviate_near_vector_mapping_filter_and_tenant(fake_weaviate_classes):
-    from evalkit.adapters.retrievers.weaviate import WeaviateRetriever
+    from zenspector.adapters.retrievers.weaviate import WeaviateRetriever
     c = FakeWeaviateClient()
     r = WeaviateRetriever(collection="Docs", embedder=EMB, filter={"dept": "hr", "lang": "en"},
                           tenant="acme", client=c)
@@ -310,7 +310,7 @@ def test_weaviate_near_vector_mapping_filter_and_tenant(fake_weaviate_classes):
 
 
 def test_weaviate_modes_and_sample_health(fake_weaviate_classes):
-    from evalkit.adapters.retrievers.weaviate import WeaviateRetriever
+    from zenspector.adapters.retrievers.weaviate import WeaviateRetriever
     c = FakeWeaviateClient()
     r = WeaviateRetriever(collection="Docs", mode="hybrid", alpha=0.3, source_field="url", client=c)
     d = r.search("q", 3)[0]
@@ -328,7 +328,7 @@ def test_weaviate_modes_and_sample_health(fake_weaviate_classes):
 
 
 def test_weaviate_config_errors_and_lazy_import(monkeypatch):
-    from evalkit.adapters.retrievers.weaviate import WeaviateRetriever
+    from zenspector.adapters.retrievers.weaviate import WeaviateRetriever
     with pytest.raises(ConfigError):
         WeaviateRetriever(collection="Docs", mode="near_vector", client=FakeWeaviateClient())
     with pytest.raises(ConfigError):
@@ -399,7 +399,7 @@ def test_elastic_knn_flavors():
 
 
 def test_elastic_hybrid_rrf_fusion_order():
-    from evalkit.adapters.retrievers.elastic import rrf_fuse
+    from zenspector.adapters.retrievers.elastic import rrf_fuse
     sess = FakeSession(_es_handler)
     r = REGISTRY.build("retriever", {"type": "elasticsearch", "url": "http://es", "index": "docs",
                                      "mode": "hybrid", "vector_field": "embedding", "embedder": EMB,
@@ -434,7 +434,7 @@ def test_elastic_sample_health_errors():
 
 
 def test_elastic_aws_sigv4_auth_is_attached():
-    from evalkit.auth import AwsSigV4Auth
+    from zenspector.auth import AwsSigV4Auth
     sess = FakeSession(_es_handler)
     fake_boto = SimpleNamespace(get_credentials=lambda: None)
     REGISTRY.build("retriever", {"type": "opensearch", "flavor": "opensearch", "url": "https://os.aws",
@@ -601,7 +601,7 @@ def test_vertex_config_errors_and_sample_needs_data_store():
 
 
 def test_vertex_defaults_to_gcp_service_account_auth():
-    from evalkit.auth import GcpServiceAccountAuth
+    from zenspector.auth import GcpServiceAccountAuth
     sess = FakeSession(_vx_handler)
     REGISTRY.build("retriever", {"type": "vertex_search", "project": "p", "engine_id": "e", "session": sess})
     assert isinstance(sess.auth, GcpServiceAccountAuth)

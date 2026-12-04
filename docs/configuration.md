@@ -2,7 +2,7 @@
 
 A run is described by one YAML file. Unknown keys are rejected with a
 suggestion (`unknown top-level key 'systm' (did you mean 'system'?)`), and
-`evalkit validate CONFIG` builds every plugin without running anything.
+`zenspector validate CONFIG` builds every plugin without running anything.
 
 Any string may reference the environment or a secrets manager:
 `${VAR}`, `${VAR:-default}`, `${secret:NAME}`, `${secret:provider:NAME}`.
@@ -34,14 +34,14 @@ judge:                               # LLM judge for correctness/faithfulness/re
   azure_endpoint: https://my-aoai.openai.azure.com
   auth: entra_id
   cache: encrypted                   # plain | encrypted | off  (cache holds prompts: customer data)
-  cache_key: ${secret:evalkit-cache-key}
+  cache_key: ${secret:zenspector-cache-key}
 
 abstention:
   method: judge                      # judge | hybrid | regex
   judge_model: gpt-4.1-mini          # the model the abstention check was validated on
   trust_status: false                # true: the agent's own "Status:" line decides
 
-kb_check:                            # verify each claim against the knowledge base itself (EVALKIT.md, "Knowledge-base check")
+kb_check:                            # verify each claim against the knowledge base itself (ZENSPECTOR.md, "Knowledge-base check")
   k: 4                               # passages per claim; uses the top-level retriever unless kb_check.retriever is set
   max_claims: 8
 
@@ -80,17 +80,17 @@ gates:                               # exit code 1 if any fails
 storage:                             # where runs live (local is always kept for reports)
   type: s3
   bucket: evals
-  prefix: evalkit/
+  prefix: zenspector/
 secrets:
   type: azure_keyvault
   vault_url: https://my-vault.vault.azure.net
 privacy:
   redact_reports: true
   allowed_hosts: ["*.azure.com", "*.windows.net", "*.microsoft.com"]
-monitoring:                          # used by `evalkit monitor` (docs/monitoring.md)
+monitoring:                          # used by `zenspector monitor` (docs/monitoring.md)
   window_hours: 24
   sample_rate: 0.2
-output_dir: results/evalkit
+output_dir: results/zenspector
 ```
 
 ## Test cases (JSONL)
@@ -111,18 +111,18 @@ not failed.
 ## Datasets and reproducibility
 
 - Each run stores the exact cases it used (`cases.jsonl`), plus `meta.json` with
-  `dataset_sha256`, `config_sha256`, the evalkit version and the system version.
+  `dataset_sha256`, `config_sha256`, the Zenspector version and the system version.
 - Datasets uploaded through the API are content-addressed: `name@<sha256-12>.jsonl`.
-- Reports show 95% confidence intervals; `evalkit compare` uses a paired
+- Reports show 95% confidence intervals; `zenspector compare` uses a paired
   significance test, so noise is never reported as a change.
 
 ## Running
 
 | Command | Purpose |
 |---|---|
-| `evalkit run CONFIG` | run, score, report, gate |
-| `evalkit run CONFIG --resume RUN` / `evalkit resume RUN_DIR` | continue an interrupted run; finished cases are kept |
-| `evalkit prepare CONFIG --run-id ID` then `evalkit run CONFIG --run-id ID --shard i/N --no-score` on N workers, then `evalkit finalize ID --config CONFIG` | distributed execution over shared storage |
-| `evalkit compare A B --fail-on-regression --metrics task_success` | CI regression gate (significant drops only) |
-| `evalkit rescore RUN_DIR` | new metric or judge, no system calls |
-| `evalkit plugins health CONFIG` | probe every component |
+| `zenspector run CONFIG` | run, score, report, gate |
+| `zenspector run CONFIG --resume RUN` / `zenspector resume RUN_DIR` | continue an interrupted run; finished cases are kept |
+| `zenspector prepare CONFIG --run-id ID` then `zenspector run CONFIG --run-id ID --shard i/N --no-score` on N workers, then `zenspector finalize ID --config CONFIG` | distributed execution over shared storage |
+| `zenspector compare A B --fail-on-regression --metrics task_success` | CI regression gate (significant drops only) |
+| `zenspector rescore RUN_DIR` | new metric or judge, no system calls |
+| `zenspector plugins health CONFIG` | probe every component |

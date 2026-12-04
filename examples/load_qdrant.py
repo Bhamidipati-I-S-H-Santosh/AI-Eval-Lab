@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from qdrant_client import QdrantClient, models  # noqa: E402
 
-from evalkit.embeddings import get_embedder  # noqa: E402
+from zenspector.embeddings import get_embedder  # noqa: E402
 from src.ingest import build_chunks  # noqa: E402
 
 

@@ -1,10 +1,10 @@
 # Production monitoring
 
 Offline evals tell you a release was good; monitoring tells you it stays
-good. evalkit scores a sample of real traffic from OpenTelemetry traces.
+good. Zenspector scores a sample of real traffic from OpenTelemetry traces.
 
 ```bash
-evalkit monitor evals/prod-monitor.yaml            # exit 1 if a regression alert fired
+zenspector monitor evals/prod-monitor.yaml            # exit 1 if a regression alert fired
 ```
 
 ```yaml
@@ -46,4 +46,4 @@ Results appear in the dashboard's Monitoring tab and in
   monitoring catches drift on real traffic, the golden set catches
   regressions on known-hard cases.
 - Feed interesting production traces back into the golden set:
-  `evalkit otel import` then add expected answers.
+  `zenspector otel import` then add expected answers.

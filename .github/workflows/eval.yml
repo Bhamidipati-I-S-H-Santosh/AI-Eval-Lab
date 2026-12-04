@@ -19,9 +19,9 @@ jobs:
       - run: pip install -r requirements-ci.txt
       # Unit, integration, security and end-to-end tests (no API keys; external services are faked)
       - run: python -m pytest -q
-      # evalkit quality gate on the vector-DB path (hash embedder: no model download)
+      # zenspector quality gate on the vector-DB path (hash embedder: no model download)
       - run: python examples/load_qdrant.py --embedder hash:256
-      - run: python -m evalkit run examples/qdrant_retrieval.yaml
+      - run: python -m zenspector run examples/qdrant_retrieval.yaml
       # Quality gate: fails the build if retrieval quality drops below the bar
       - run: python -m src.evaluate --retrieval-only --method bm25 --min-hit-rate 0.85 --no-save
 
@@ -32,12 +32,12 @@ jobs:
     services:
       postgres:
         image: postgres:16
-        env: {POSTGRES_USER: evalkit, POSTGRES_PASSWORD: evalkit, POSTGRES_DB: evalkit}
+        env: {POSTGRES_USER: zenspector, POSTGRES_PASSWORD: zenspector, POSTGRES_DB: zenspector}
         ports: ["5433:5432"]
         options: >-
-          --health-cmd "pg_isready -U evalkit" --health-interval 5s --health-timeout 5s --health-retries 20
+          --health-cmd "pg_isready -U zenspector" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
-      EVALKIT_TEST_PG_URL: postgresql://evalkit:evalkit@localhost:5433/evalkit
+      ZENSPECTOR_TEST_PG_URL: postgresql://zenspector:zenspector@localhost:5433/zenspector
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -46,7 +46,7 @@ jobs:
       - run: pip install -r requirements-ci.txt "psycopg[binary]>=3.1"
       - run: python -m pytest -q tests/test_control_plane.py -rs
       # load-test smoke: real worker processes, real PostgreSQL, a worker killed mid-run
-      - run: python -m evalkit bench --cases 1500 --jobs 4 --workers 2 --kill-worker --lease 5 --database "$EVALKIT_TEST_PG_URL" --label ci
+      - run: python -m zenspector bench --cases 1500 --jobs 4 --workers 2 --kill-worker --lease 5 --database "$ZENSPECTOR_TEST_PG_URL" --label ci
 
   package:
     # The core must install and run with no vendor SDKs at all.
@@ -59,10 +59,10 @@ jobs:
       - name: Core-only install in a clean venv
         run: |
           python -m venv /tmp/core && /tmp/core/bin/pip install dist/*.whl
-          /tmp/core/bin/evalkit plugins list
+          /tmp/core/bin/zenspector plugins list
           printf '{"id":"q1","input":"How many days of annual leave?","expected_sources":["leave_policy.md"]}\n' > /tmp/cases.jsonl
           printf 'name: core\nretriever: {type: folder, path: data/docs}\ndataset: {path: /tmp/cases.jsonl}\n' > /tmp/core.yaml
-          /tmp/core/bin/evalkit run /tmp/core.yaml
+          /tmp/core/bin/zenspector run /tmp/core.yaml
       - uses: actions/upload-artifact@v4
         with: {name: dist, path: dist/}
 
@@ -71,11 +71,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -t evalkit:ci --build-arg EXTRAS="server,openai" .
+        run: docker build -t zenspector:ci --build-arg EXTRAS="server,openai" .
       - name: Smoke test (server starts, health endpoint answers, runs as non-root)
         run: |
           mkdir -p /tmp/ek && printf 'storage: {type: local, root: /data/runs}\nauth:\n  mode: api_key\n  api_keys:\n    "ci-key-0123456789abcdef": {name: ci, roles: [viewer]}\n' > /tmp/ek/server.yaml
-          docker run -d --name ek -p 8080:8080 -v /tmp/ek:/etc/evalkit:ro evalkit:ci
+          docker run -d --name ek -p 8080:8080 -v /tmp/ek:/etc/zenspector:ro zenspector:ci
           for i in $(seq 1 30); do curl -sf localhost:8080/healthz && break; sleep 1; done
           curl -sf -H "x-api-key: ci-key-0123456789abcdef" localhost:8080/api/v1/plugins > /dev/null
           test "$(docker exec ek id -u)" = "10001"
@@ -86,10 +86,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
-      - run: helm lint deploy/helm/evalkit
+      - run: helm lint deploy/helm/zenspector
       - name: Render with every optional resource enabled
         run: |
-          helm template t deploy/helm/evalkit \
+          helm template t deploy/helm/zenspector \
             --set ingress.enabled=true --set networkPolicy.restrictEgress=true \
             --set monitor.enabled=true --set monitor.config=a.yaml --set retention.config=a.yaml \
             --set-string 'evalConfigs.a\.yaml=name: a' > /tmp/rendered.yaml
@@ -111,4 +111,4 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements-ci.txt
       - run: python -m src.eval_agent
-      - run: python -m evalkit run examples/northwind.yaml
+      - run: python -m zenspector run examples/northwind.yaml

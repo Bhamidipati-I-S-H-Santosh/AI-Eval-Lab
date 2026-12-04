@@ -8,7 +8,7 @@ in `server.yaml`.
 
 ```yaml
 metrics:
-  token: ${secret:evalkit-metrics-token}   # scrape with: Authorization: Bearer <token>
+  token: ${secret:zenspector-metrics-token}   # scrape with: Authorization: Bearer <token>
 ```
 
 `GET /metrics` returns the Prometheus text format. Without `metrics.token`,
@@ -16,26 +16,26 @@ only a signed-in platform admin can read it.
 
 | Metric | Type | Meaning |
 |---|---|---|
-| `evalkit_http_requests_total{route,method,status}` | counter | requests handled by this process |
-| `evalkit_http_request_duration_seconds{route}` | histogram | request latency |
-| `evalkit_http_rejected_total{reason}` | counter | `rate_limited`, `locked_out`, `lockout_started` |
-| `evalkit_auth_failures_total` | counter | failed API-key or token sign-ins |
-| `evalkit_jobs{status}` | gauge | queued / running / finished / failed / cancelled, across all servers |
-| `evalkit_queue_oldest_seconds` | gauge | how long the oldest queued job has waited |
-| `evalkit_jobs_lease_expired` | gauge | running jobs whose worker stopped renewing its lease (about to fail over) |
-| `evalkit_workers{status}` | gauge | running / draining / stopped / unresponsive workers |
-| `evalkit_jobs_completed_last_hour{status}` | gauge | jobs that ended in the last hour |
-| `evalkit_job_duration_seconds_last_hour{quantile}` | gauge | p50 / p95 job duration |
-| `evalkit_database_up`, `evalkit_database_latency_seconds` | gauge | control-plane database health |
-| `evalkit_api_key_expiring{name,status}` | gauge | configured keys that are expired or expire soon |
+| `zenspector_http_requests_total{route,method,status}` | counter | requests handled by this process |
+| `zenspector_http_request_duration_seconds{route}` | histogram | request latency |
+| `zenspector_http_rejected_total{reason}` | counter | `rate_limited`, `locked_out`, `lockout_started` |
+| `zenspector_auth_failures_total` | counter | failed API-key or token sign-ins |
+| `zenspector_jobs{status}` | gauge | queued / running / finished / failed / cancelled, across all servers |
+| `zenspector_queue_oldest_seconds` | gauge | how long the oldest queued job has waited |
+| `zenspector_jobs_lease_expired` | gauge | running jobs whose worker stopped renewing its lease (about to fail over) |
+| `zenspector_workers{status}` | gauge | running / draining / stopped / unresponsive workers |
+| `zenspector_jobs_completed_last_hour{status}` | gauge | jobs that ended in the last hour |
+| `zenspector_job_duration_seconds_last_hour{quantile}` | gauge | p50 / p95 job duration |
+| `zenspector_database_up`, `zenspector_database_latency_seconds` | gauge | control-plane database health |
+| `zenspector_api_key_expiring{name,status}` | gauge | configured keys that are expired or expire soon |
 
 Suggested alerts:
 
-- `evalkit_database_up == 0` for 2 minutes;
-- `evalkit_queue_oldest_seconds > 900` (jobs waiting for workers);
-- `evalkit_workers{status="unresponsive"} > 0`;
-- a rising `rate(evalkit_auth_failures_total[5m])`;
-- any `evalkit_api_key_expiring`.
+- `zenspector_database_up == 0` for 2 minutes;
+- `zenspector_queue_oldest_seconds > 900` (jobs waiting for workers);
+- `zenspector_workers{status="unresponsive"} > 0`;
+- a rising `rate(zenspector_auth_failures_total[5m])`;
+- any `zenspector_api_key_expiring`.
 
 ## Logs
 
@@ -44,7 +44,7 @@ logging: {format: json, level: info}
 ```
 
 With `format: json`, every line is one JSON object. Each request writes one
-access-log line from the `evalkit.access` logger, with:
+access-log line from the `zenspector.access` logger, with:
 
 - the method, path and route;
 - the status and `duration_ms`;
@@ -94,13 +94,13 @@ auth:
   - the server logs, at startup;
   - `/readyz` (`api_keys.expired_or_expiring`);
   - the `X-API-Key-Expires` response header on every call made with that key;
-  - the `evalkit_api_key_expiring` metric.
+  - the `zenspector_api_key_expiring` metric.
 - **Hashed keys:** `sha256:<hex>` entries mean the plaintext key never has to be
-  stored where evalkit can read it. `evalkit keygen --api-key` prints a new key
+  stored where Zenspector can read it. `zenspector keygen --api-key` prints a new key
   and its `sha256:` form.
 - **Project keys** follow the same policy. With `require_expiry`, a key must be
   created with `expires_days`, which may not exceed `max_days`.
-- **Auditing key status:** `evalkit keys list --config server.yaml` prints every
+- **Auditing key status:** `zenspector keys list --config server.yaml` prints every
   configured key's name, roles, expiry and status, never the key itself. It
   exits with code 1 if any key has expired.
 
@@ -114,9 +114,9 @@ auth:
 ## Backup and recovery
 
 ```bash
-python -m evalkit backup --config server.yaml --out /backups --keep 7
-python -m evalkit backup-verify /backups/evalkit-backup-20261130-020000
-python -m evalkit restore --config server.yaml --from /backups/evalkit-backup-20261130-020000
+python -m zenspector backup --config server.yaml --out /backups --keep 7
+python -m zenspector backup-verify /backups/zenspector-backup-20261130-020000
+python -m zenspector restore --config server.yaml --from /backups/zenspector-backup-20261130-020000
 ```
 
 **What a backup contains:**
@@ -131,7 +131,7 @@ backups.
 
 Connection secrets are in the backup only in encrypted form. The encryption key
 is not in the backup, so keep it separately: `connections.encryption_key` (or
-`EVALKIT_CONNECTIONS_KEY`), or on a single host the file
+`ZENSPECTOR_CONNECTIONS_KEY`), or on a single host the file
 `<storage root>/_platform/connections.key`. Without the key, a restored
 connection keeps its settings, but its secrets must be entered again.
 
@@ -144,14 +144,14 @@ connection keeps its settings, but its secrets must be entered again.
 SQLite backups restore into PostgreSQL and the other way round, so the same
 procedure moves a pilot onto production infrastructure.
 
-**Helm:** `backup.enabled: true` schedules a nightly `evalkit backup` to
+**Helm:** `backup.enabled: true` schedules a nightly `zenspector backup` to
 `backup.path`. Also use your database's native backups and point-in-time
 recovery for PostgreSQL.
 
 **Recovery drill (recommended quarterly):**
 
 1. Restore the latest backup into an empty staging database.
-2. Run `evalkit audit-verify --db URL`.
+2. Run `zenspector audit-verify --db URL`.
 3. Open a few runs in the dashboard.
 
 ## Retention
@@ -164,7 +164,7 @@ retention:
   keep_blind_runs: true  # final, audited measurements are kept
 ```
 
-`python -m evalkit retention --config server.yaml [--dry-run]` deletes:
+`python -m zenspector retention --config server.yaml [--dry-run]` deletes:
 
 - runs older than the limit, with their results, reports and reviews;
 - old job records;
@@ -177,7 +177,7 @@ it to write-once storage instead.
 ## Deleting a project's data
 
 ```bash
-python -m evalkit delete-project hr-bot --config server.yaml --confirm hr-bot
+python -m zenspector delete-project hr-bot --config server.yaml --confirm hr-bot
 # or: DELETE /api/v1/projects/hr-bot?confirm=hr-bot   (platform admins)
 ```
 

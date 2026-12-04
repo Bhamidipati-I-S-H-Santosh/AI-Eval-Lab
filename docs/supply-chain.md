@@ -1,13 +1,13 @@
 # Software supply chain
 
-What evalkit does to let you trust the code and the container you run, and
+What Zenspector does to let you trust the code and the container you run, and
 how to check each piece yourself.
 
 | Control | Tool | Where | Fails the build when |
 |---|---|---|---|
 | Python SBOM | `cyclonedx-py` (CycloneDX 1.6 JSON) | CI `python-deps`, local script | the tool errors |
 | Dependency vulnerabilities | `pip-audit` | CI `python-deps`, local script | any known vulnerability in a resolved or installed package |
-| SAST | `bandit` on `evalkit/` | CI `sast`, local script | a medium+ severity, medium+ confidence finding not in the triaged baseline |
+| SAST | `bandit` on `zenspector/` | CI `sast`, local script | a medium+ severity, medium+ confidence finding not in the triaged baseline |
 | Secret scanning | `gitleaks` | CI `secret-scan` | a secret in the pushed / PR commits |
 | Container SBOM | `syft` (`anchore/sbom-action`, CycloneDX JSON) | CI `image-scan`, `release` | the tool errors |
 | Container vulnerabilities | Trivy | CI `image-scan` | a HIGH or CRITICAL finding that has a fix |
@@ -32,7 +32,7 @@ call the same script, so a local pass predicts the CI pass for these checks.
 python -m venv .venv-security
 .venv-security/bin/pip install -r requirements-security.txt        # Windows: .venv-security\Scripts\pip
 
-# 2. run against the environment evalkit is installed in
+# 2. run against the environment zenspector is installed in
 .venv-security/bin/python scripts/supply_chain_check.py --env-python .venv/bin/python
 ```
 
@@ -65,14 +65,14 @@ component from `pyproject.toml`. `--output-reproducible` keeps it diff-able.
   the venv's own `pip` and `setuptools`.
 
 pip-audit queries the PyPI advisory data (OSV-backed). Results for the name
-`evalkit` are ignored: evalkit is not published to PyPI (`Private :: Do Not
-Upload`), and **an unrelated project called `evalkit` exists on PyPI**, so its
-advisories would describe someone else's code. The same name clash is a
-dependency-confusion risk: always install evalkit from this repository, a wheel
-you built, or your private index, never with a bare `pip install evalkit` from
+`zenspector` are ignored: Zenspector is not published to PyPI (`Private :: Do Not
+Upload`), so advisories under that name would describe someone else's code. The
+name is unclaimed on PyPI today, but anyone could register it, which is a
+dependency-confusion risk: always install Zenspector from this repository, a wheel
+you built, or your private index, never with a bare `pip install zenspector` from
 public PyPI. The container builds from source and is not affected.
 
-**bandit.** Scans `evalkit/` and writes every finding to `bandit.json`. Only
+**bandit.** Scans `zenspector/` and writes every finding to `bandit.json`. Only
 findings of **medium or high severity and medium or high confidence** gate the
 build; low-severity patterns (try/except/pass, `random` for sampling,
 `subprocess` with fixed argument lists) are reported, not gated. Gated findings
@@ -88,9 +88,9 @@ reason a reviewer can check.
 
 ```bash
 # image + SBOM + scan (Docker, syft, Trivy installed)
-docker build -t evalkit:scan --build-arg EXTRAS="server,openai" .
-syft evalkit:scan -o cyclonedx-json=sbom-image.cdx.json
-trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 evalkit:scan
+docker build -t zenspector:scan --build-arg EXTRAS="server,openai" .
+syft zenspector:scan -o cyclonedx-json=sbom-image.cdx.json
+trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 zenspector:scan
 
 # secrets (gitleaks installed)
 gitleaks git --log-opts="origin/main..HEAD"     # or: gitleaks dir .
@@ -137,7 +137,7 @@ non-root uid/gid 10001, applies Debian security updates at build time, and ships
 interpreter), so a compromised process cannot install packages and scanners see
 fewer stale tools. The Helm chart adds `runAsNonRoot`, a read-only root
 filesystem, `allowPrivilegeEscalation: false`, all capabilities dropped and the
-`RuntimeDefault` seccomp profile ([`deploy/helm/evalkit/values.yaml`](../deploy/helm/evalkit/values.yaml)).
+`RuntimeDefault` seccomp profile ([`deploy/helm/zenspector/values.yaml`](../deploy/helm/zenspector/values.yaml)).
 
 Not done (deliberately, for now): pinning the base image by digest. It makes
 builds reproducible but needs a bot (Dependabot / Renovate) to keep the digest

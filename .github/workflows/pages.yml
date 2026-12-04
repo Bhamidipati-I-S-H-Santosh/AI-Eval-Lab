@@ -1,6 +1,6 @@
 name: Dashboard demo (GitHub Pages)
 
-# Publishes a read-only demo of the evalkit dashboard to GitHub Pages.
+# Publishes a read-only demo of the zenspector dashboard to GitHub Pages.
 # scripts/build_pages_demo.py runs real evaluations of the mock HR chatbot
 # (no LLM, no secrets) and saves the API responses the dashboard reads.
 # One-time repo setting: Settings > Pages > Build and deployment > Source: GitHub Actions.

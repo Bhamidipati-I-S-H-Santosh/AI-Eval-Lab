@@ -1,32 +1,32 @@
 # Deployment
 
 The CLI, the CI templates, the server and the scheduled jobs all run the same
-engine (`evalkit.runner`). Pick the shapes you need.
+engine (`zenspector.runner`). Pick the shapes you need.
 
 ## 1. CLI on a workstation or build agent
 
 ```bash
-pip install "evalkit[openai,server]"
-evalkit run evals/hr-agent.yaml      # opens the dashboard on this run, live
-evalkit ui                           # open the dashboard any time (http://127.0.0.1:8765)
-evalkit ui --stop                    # stop a dashboard started in the background
+pip install "zenspector[openai,server]"
+zenspector run evals/hr-agent.yaml      # opens the dashboard on this run, live
+zenspector ui                           # open the dashboard any time (http://127.0.0.1:8765)
+zenspector ui --stop                    # stop a dashboard started in the background
 ```
 
-On a workstation, `evalkit run` starts the local dashboard in the background
+On a workstation, `zenspector run` starts the local dashboard in the background
 (bound to 127.0.0.1, no sign-in) if it isn't running, and opens your browser on
 the run: progress updates live, and the report appears when scoring finishes.
-It never opens in CI (`CI` env var), with `--no-ui`, or with `EVALKIT_NO_UI=1`.
+It never opens in CI (`CI` env var), with `--no-ui`, or with `ZENSPECTOR_NO_UI=1`.
 
 ## 2. CI/CD quality gates
 
 Templates in `deploy/ci/`: `github-actions.yml` (reusable workflow),
 `azure-pipelines.yml`, `gitlab-ci.yml`, `Jenkinsfile`. Each:
 
-1. installs evalkit with the extras you name,
-2. `evalkit validate` (prints where data will be sent),
-3. `evalkit run` (fails on the config's threshold gates),
+1. installs Zenspector with the extras you name,
+2. `zenspector validate` (prints where data will be sent),
+3. `zenspector run` (fails on the config's threshold gates),
 4. on pull/merge requests, downloads the last run from the main branch and runs
-   `evalkit compare BASELINE NEW --fail-on-regression --metrics ...`, which
+   `zenspector compare BASELINE NEW --fail-on-regression --metrics ...`, which
    fails **only on statistically significant regressions**, so a noisy
    one-case dip doesn't block a merge,
 5. publishes `report.md` and the run directory as an artifact.
@@ -38,8 +38,8 @@ cloud keys are stored in CI.
 ## 3. Server: API, OTLP receiver, dashboard
 
 ```bash
-pip install "evalkit[server,openai]"
-evalkit serve --config deploy/examples/server.yaml --host 0.0.0.0 --port 8080
+pip install "zenspector[server,openai]"
+zenspector serve --config deploy/examples/server.yaml --host 0.0.0.0 --port 8080
 ```
 
 | Endpoint | Role | Purpose |
@@ -83,23 +83,23 @@ Register a redirect URI of `<public_url>/auth/callback` with the IdP.
 ## 4. Docker / docker-compose
 
 ```bash
-docker build -t evalkit:0.3.0 --build-arg EXTRAS="server,openai,aws" .
-docker compose -f deploy/docker-compose.yml up -d     # evalkit + OpenTelemetry Collector
+docker build -t zenspector:0.3.0 --build-arg EXTRAS="server,openai,aws" .
+docker compose -f deploy/docker-compose.yml up -d     # zenspector + OpenTelemetry Collector
 ```
 
 ## 5. Kubernetes (Helm)
 
 ```bash
-kubectl create secret generic evalkit-secrets --from-env-file=evalkit.env   # or External Secrets / CSI driver
-helm install evalkit deploy/helm/evalkit -f my-values.yaml
+kubectl create secret generic zenspector-secrets --from-env-file=zenspector.env   # or External Secrets / CSI driver
+helm install zenspector deploy/helm/zenspector -f my-values.yaml
 ```
 
 The chart: non-root, read-only root filesystem, all capabilities dropped,
 seccomp `RuntimeDefault`, a NetworkPolicy (optional egress restriction),
 workload-identity service account annotations (IRSA, Azure WI, GKE WI),
 config checksums for rollouts, a PVC for local storage, a separately scaled
-worker Deployment (`workers.replicaCount`), and CronJobs for `evalkit monitor`,
-retention (`evalkit retention`) and optional nightly backups (`evalkit backup`).
+worker Deployment (`workers.replicaCount`), and CronJobs for `zenspector monitor`,
+retention (`zenspector retention`) and optional nightly backups (`zenspector backup`).
 
 ## 6. Distributed runs
 
@@ -109,10 +109,10 @@ very large run across machines without the server, run shards against shared
 storage:
 
 ```bash
-evalkit prepare evals/big.yaml --run-id nightly-42                 # freezes the cases (incl. attack tokens)
-evalkit run evals/big.yaml --run-id nightly-42 --shard 0/8 --no-score   # on 8 workers (k8s Job, CI matrix)
+zenspector prepare evals/big.yaml --run-id nightly-42                 # freezes the cases (incl. attack tokens)
+zenspector run evals/big.yaml --run-id nightly-42 --shard 0/8 --no-score   # on 8 workers (k8s Job, CI matrix)
 ...
-evalkit finalize nightly-42 --config evals/big.yaml                # merge, score, report, gate
+zenspector finalize nightly-42 --config evals/big.yaml                # merge, score, report, gate
 ```
 
 Every case is assigned to exactly one shard by a stable hash; a failed worker
@@ -135,7 +135,7 @@ with any static file server.
 - The job queue lives in the control-plane database. With the default SQLite
   file and local storage, run one host. For several API replicas and workers,
   use PostgreSQL (`database.url`) and shared result storage, then scale workers
-  (`evalkit worker`, Helm `workers.replicaCount`). Operations (metrics, logs,
+  (`zenspector worker`, Helm `workers.replicaCount`). Operations (metrics, logs,
   backups, retention): [operations.md](operations.md).
 - `run.concurrency` and `run.rate_limit` bound the load on the system under
   test; `budget` bounds spend per run.

@@ -3,10 +3,10 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "evalkit"
+name = "zenspector"
 dynamic = ["version"]
 description = "Vendor-neutral evaluation platform for AI agents, RAG systems and retrievers"
-readme = "EVALKIT.md"
+readme = "ZENSPECTOR.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
 authors = [{ name = "Bhamidipati I S H Santosh" }]
@@ -46,28 +46,27 @@ crewai = ["crewai>=0.30"]
 semantic-kernel = ["semantic-kernel>=1.0"]
 otel = ["opentelemetry-proto>=1.20", "protobuf>=4.25"]
 server = ["starlette>=0.37", "uvicorn>=0.29", "pyjwt[crypto]>=2.8", "httpx>=0.27", "itsdangerous>=2.1"]
-dashboard = ["streamlit>=1.30", "pandas>=2.0"]
 embeddings = ["sentence-transformers>=3.0"]
 dev = ["pytest>=8.0", "httpx>=0.27", "starlette>=0.37", "uvicorn>=0.29", "pyjwt[crypto]>=2.8", "itsdangerous>=2.1",
        "openai>=1.40", "mcp>=1.0", "qdrant-client>=1.10", "opentelemetry-sdk>=1.25",
        "opentelemetry-exporter-otlp-proto-http>=1.25", "psutil>=5.9"]
 bench = ["psutil>=5.9"]
-all = ["evalkit[openai,anthropic,azure,aws,gcp,postgres,qdrant,pinecone,weaviate,mcp,otel,server,dashboard]"]
+all = ["zenspector[openai,anthropic,azure,aws,gcp,postgres,qdrant,pinecone,weaviate,mcp,otel,server]"]
 
 [project.scripts]
-evalkit = "evalkit.__main__:main"
+zenspector = "zenspector.__main__:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "evalkit.__version__" }
+version = { attr = "zenspector.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["evalkit*"]
+include = ["zenspector*"]
 
 [tool.setuptools.package-data]
-evalkit = ["py.typed", "server/static/*"]
+zenspector = ["py.typed", "server/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-  "live: needs real credentials or a local service (skipped unless EVALKIT_LIVE=1)",
+  "live: needs real credentials or a local service (skipped unless ZENSPECTOR_LIVE=1)",
 ]

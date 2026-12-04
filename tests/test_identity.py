@@ -4,10 +4,10 @@ import json
 import pytest
 import yaml
 
-from evalkit import runner
-from evalkit.identity import (ConfluenceAclSource, GoogleDriveAclSource, SharePointAclSource, StaticAclSource,
+from zenspector import runner
+from zenspector.identity import (ConfluenceAclSource, GoogleDriveAclSource, SharePointAclSource, StaticAclSource,
                               TestUser, check_access, cited_sources)
-from evalkit.types import AgentResult, RetrievedDoc, TestCase, ToolCall
+from zenspector.types import AgentResult, RetrievedDoc, TestCase, ToolCall
 
 ACL = {"salary_bands.md": {"allow": ["group:hr"]},
        "board/*": {"allow": ["user:ceo@corp.example"], "deny": ["group:contractors"]},
@@ -204,9 +204,9 @@ def test_confluence_restrictions_include_ancestors():
 
 
 def test_unknown_identity_in_case_is_a_clear_error(tmp_path):
-    from evalkit.errors import ConfigError
-    from evalkit.identity import IdentityRouter
-    from evalkit.adapters import build_agent
+    from zenspector.errors import ConfigError
+    from zenspector.identity import IdentityRouter
+    from zenspector.adapters import build_agent
     cfg = {"system": {"type": "python", "target": "tests.test_identity:careful_agent",
                       "identity_hook": "tests.test_identity:act_as"}, "identity": {"users": USERS}}
     router = IdentityRouter(cfg, build_agent(cfg["system"]))

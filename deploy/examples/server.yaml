@@ -1,14 +1,14 @@
-# evalkit server configuration (python -m evalkit serve --config server.yaml).
+# zenspector server configuration (python -m zenspector serve --config server.yaml).
 # Every ${...} is resolved from the environment or the secrets manager below.
 
 # Where runs, reports and received traces are stored. Pick one:
 storage:
   type: local
   root: /data/runs
-# storage: {type: s3, bucket: my-evals, prefix: evalkit/, region: eu-west-1}          # IAM role / IRSA
+# storage: {type: s3, bucket: my-evals, prefix: zenspector/, region: eu-west-1}          # IAM role / IRSA
 # storage: {type: azure_blob, account_url: https://acct.blob.core.windows.net, container: evals}   # managed identity
 # storage: {type: gcs, bucket: my-evals}                                                # workload identity
-# storage: {type: postgres, dsn: "${secret:evalkit-db-dsn}"}
+# storage: {type: postgres, dsn: "${secret:zenspector-db-dsn}"}
 
 secrets:
   type: env
@@ -16,19 +16,19 @@ secrets:
 # secrets: {type: aws_secrets_manager, region: eu-west-1}
 # secrets: {type: vault, url: https://vault.internal:8200, mount: secret}
 
-configs_dir: /etc/evalkit/configs     # the only eval configs the API may start
+configs_dir: /etc/zenspector/configs     # the only eval configs the API may start
 datasets_dir: /data/datasets
-public_url: https://evalkit.corp.example
-session_secret: ${EVALKIT_SESSION_SECRET}
+public_url: https://zenspector.corp.example
+session_secret: ${ZENSPECTOR_SESSION_SECRET}
 max_upload_mb: 20
 
 # Control plane: the shared job queue, projects and access, dataset versions,
 # human reviews and the audit trail. PostgreSQL lets several API servers and
 # workers share it (docs/enterprise.md); the default is a SQLite file for one host.
 database:
-  url: ${EVALKIT_DATABASE_URL:-sqlite:////data/runs/_platform/evalkit.db}
+  url: ${ZENSPECTOR_DATABASE_URL:-sqlite:////data/runs/_platform/zenspector.db}
 workers:
-  enabled: true          # run jobs in the API process too (false: API only, use `evalkit worker`)
+  enabled: true          # run jobs in the API process too (false: API only, use `zenspector worker`)
   slots: 2               # jobs at once per process
   lease_seconds: 60      # a crashed worker's job is taken over after this long
   drain_seconds: 60      # on shutdown: let running jobs finish this long, then hand them back
@@ -37,7 +37,7 @@ review: {threshold: 0.5, min_n: 20}    # judge-agreement: pass/fail threshold, r
 
 # Operations (docs/operations.md)
 logging: {format: json, level: info}
-metrics: {token: "${EVALKIT_METRICS_TOKEN:-}"}       # Prometheus: Authorization: Bearer <token>
+metrics: {token: "${ZENSPECTOR_METRICS_TOKEN:-}"}       # Prometheus: Authorization: Bearer <token>
 rate_limit: {requests_per_minute: 600, failed_auth: {max: 10, window_seconds: 300, lockout_seconds: 900}}
 retention: {runs_days: 90, jobs_days: 30, keep_blind_runs: true}
 
@@ -45,7 +45,7 @@ auth:
   mode: oidc
   oidc:
     issuer: ${OIDC_ISSUER}            # e.g. https://login.microsoftonline.com/<tenant>/v2.0, https://<org>.okta.com
-    audience: ${OIDC_AUDIENCE}        # 'aud' of API bearer tokens, e.g. api://evalkit
+    audience: ${OIDC_AUDIENCE}        # 'aud' of API bearer tokens, e.g. api://zenspector
     client_id: ${OIDC_CLIENT_ID}      # dashboard sign-in (authorization code + PKCE)
     client_secret: ${OIDC_CLIENT_SECRET:-}
     roles_claim: roles                # Entra app roles; Okta/Keycloak often use 'groups'
@@ -54,5 +54,5 @@ auth:
     default_role: viewer
   key_policy: {require_expiry: false, max_days: 365, warn_days: 14}   # set require_expiry: true once all keys expire
   api_keys:                           # CI pipelines and OTLP exporters (>= 16 chars from secrets, or sha256:<hex>)
-    "${EVALKIT_CI_KEY}": {name: ci, roles: [runner], expires: "${EVALKIT_CI_KEY_EXPIRES:-}"}
-    "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest], expires: "${EVALKIT_INGEST_KEY_EXPIRES:-}"}
+    "${ZENSPECTOR_CI_KEY}": {name: ci, roles: [runner], expires: "${ZENSPECTOR_CI_KEY_EXPIRES:-}"}
+    "${ZENSPECTOR_INGEST_KEY}": {name: otel-collector, roles: [ingest], expires: "${ZENSPECTOR_INGEST_KEY_EXPIRES:-}"}

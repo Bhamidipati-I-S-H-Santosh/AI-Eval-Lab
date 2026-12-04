@@ -14,13 +14,13 @@ import yaml
 pytest.importorskip("starlette")
 from starlette.testclient import TestClient  # noqa: E402
 
-from evalkit import audit, runner  # noqa: E402
-from evalkit.control import ops  # noqa: E402
-from evalkit.control.db import Database  # noqa: E402
-from evalkit.errors import ConfigError, ConflictError  # noqa: E402
-from evalkit.server.app import create_app  # noqa: E402
-from evalkit.server.auth import Authenticator, new_api_key  # noqa: E402
-from evalkit.server.observability import JsonFormatter, RateLimiter, request_id  # noqa: E402
+from zenspector import audit, runner  # noqa: E402
+from zenspector.control import ops  # noqa: E402
+from zenspector.control.db import Database  # noqa: E402
+from zenspector.errors import ConfigError, ConflictError  # noqa: E402
+from zenspector.server.app import create_app  # noqa: E402
+from zenspector.server.auth import Authenticator, new_api_key  # noqa: E402
+from zenspector.server.observability import JsonFormatter, RateLimiter, request_id  # noqa: E402
 from tests.test_control_plane import _fresh_pg_db, _pg_admin_url, _server_files  # noqa: E402
 
 ADMIN = "admin-key-0123456789abc"
@@ -33,7 +33,7 @@ def _h(k):
 
 @pytest.fixture(autouse=True)
 def _audit(tmp_path, monkeypatch):
-    monkeypatch.setenv("EVALKIT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setenv("ZENSPECTOR_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
     yield
     audit.configure_db(None)
 
@@ -119,7 +119,7 @@ def test_rate_limit_per_caller_and_lockout_after_failed_sign_ins(tmp_path):
         assert locked.status_code == 429 and "failed sign-in" in locked.json()["error"]
         assert c.get("/healthz").status_code == 200                         # probes are never locked out
         m = c.app.state.metrics.render()
-        assert 'evalkit_http_rejected_total{reason="rate_limited"}' in m and "evalkit_auth_failures_total 3" in m
+        assert 'zenspector_http_rejected_total{reason="rate_limited"}' in m and "zenspector_auth_failures_total 3" in m
 
 
 def test_token_bucket_refills():
@@ -141,15 +141,15 @@ def test_metrics_endpoint_request_ids_and_json_logs(tmp_path):
         m = c.get("/metrics", headers={"authorization": "Bearer scrape-token-123"})
         assert m.status_code == 200 and m.headers["content-type"].startswith("text/plain")
         t = m.text
-        for needle in ('evalkit_jobs{status="finished"} 1', 'evalkit_database_up{engine="sqlite"} 1',
-                       'evalkit_http_requests_total{method="GET",route="list_runs",status="200"}',
-                       "evalkit_http_request_duration_seconds_bucket", 'evalkit_workers{status="running"}',
-                       "evalkit_queue_oldest_seconds 0", "# TYPE evalkit_jobs gauge"):
+        for needle in ('zenspector_jobs{status="finished"} 1', 'zenspector_database_up{engine="sqlite"} 1',
+                       'zenspector_http_requests_total{method="GET",route="list_runs",status="200"}',
+                       "zenspector_http_request_duration_seconds_bucket", 'zenspector_workers{status="running"}',
+                       "zenspector_queue_oldest_seconds 0", "# TYPE zenspector_jobs gauge"):
             assert needle in t, needle
         ev = c.get("/api/v1/audit", headers=_h(ADMIN)).json()["events"]
         sub = [e for e in ev if e["event"] == "api.run.submitted"]
         assert sub and len(sub[0]["request_id"]) == 32                      # joins audit trail to access logs
-    rec = logging.LogRecord("evalkit.access", logging.INFO, __file__, 1, "request", (), None)
+    rec = logging.LogRecord("zenspector.access", logging.INFO, __file__, 1, "request", (), None)
     rec.status, rec.route = 200, "list_runs"
     tok = request_id.set("rid-1")
     try:
@@ -225,8 +225,8 @@ def test_backup_verify_and_restore_into_an_empty_system(tmp_path):
     dst = tmp_path / "dst"
     dst.mkdir()
     db2 = Database(f"sqlite:///{dst / 'cp.db'}")
-    from evalkit.control import Platform
-    from evalkit.storage.local import LocalStorage
+    from zenspector.control import Platform
+    from zenspector.storage.local import LocalStorage
     local2 = LocalStorage(root=str(dst / "runs"))
     Platform({"database": {"url": db2.url}}, local2.root, dst)            # creates the schema
     res = ops.restore(db2, local2, bdir, log=lambda *a: None)
@@ -247,8 +247,8 @@ def test_sqlite_backup_restores_into_postgres(tmp_path):
     src.mkdir()
     cfg, app, rid = _populate(src)
     bdir = ops.backup(app.state.platform.db, app.state.storage, tmp_path / "b", log=lambda *a: None)
-    from evalkit.control import Platform
-    from evalkit.storage.local import LocalStorage
+    from zenspector.control import Platform
+    from zenspector.storage.local import LocalStorage
     pg = _fresh_pg_db()
     local2 = LocalStorage(root=str(tmp_path / "pgruns"))
     plat2 = Platform({"database": {"url": pg}}, local2.root, tmp_path)
@@ -321,8 +321,8 @@ def test_legacy_purge_deletes_only_old_runs(tmp_path):
 
 
 def test_review_verdicts_with_identical_timestamps(tmp_path, monkeypatch):
-    from evalkit.control import reviews as rv_mod
-    from evalkit.control.reviews import Reviews
+    from zenspector.control import reviews as rv_mod
+    from zenspector.control.reviews import Reviews
     db = Database(f"sqlite:///{tmp_path / 'r.db'}")
     monkeypatch.setattr(rv_mod.time, "time", lambda: 1_000_000.0)        # every verdict in the same instant
     rv = Reviews(db)

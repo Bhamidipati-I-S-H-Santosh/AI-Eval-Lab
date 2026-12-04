@@ -10,10 +10,10 @@ import yaml
 pytest.importorskip("starlette")
 from starlette.testclient import TestClient  # noqa: E402
 
-from evalkit.control.connections import CATALOG, SecretBox, catalog  # noqa: E402
-from evalkit.errors import ConfigError, PluginDependencyError  # noqa: E402
-from evalkit.plugins import REGISTRY, validate_options  # noqa: E402
-from evalkit.server.app import create_app  # noqa: E402
+from zenspector.control.connections import CATALOG, SecretBox, catalog  # noqa: E402
+from zenspector.errors import ConfigError, PluginDependencyError  # noqa: E402
+from zenspector.plugins import REGISTRY, validate_options  # noqa: E402
+from zenspector.server.app import create_app  # noqa: E402
 
 RUNNER, ADMIN = "runner-key-0123456789", "admin-key-0123456789abc"
 TOKEN = "demo-key"          # the mock agent's bearer token: must never appear in an API response or run file
@@ -37,8 +37,8 @@ def bot():
 
 
 def make(tmp_path, monkeypatch, **extra):
-    monkeypatch.setenv("EVALKIT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
-    monkeypatch.delenv("EVALKIT_CONNECTIONS_KEY", raising=False)
+    monkeypatch.setenv("ZENSPECTOR_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+    monkeypatch.delenv("ZENSPECTOR_CONNECTIONS_KEY", raising=False)
     configs = tmp_path / "configs"
     configs.mkdir(exist_ok=True)
     (tmp_path / "cases.jsonl").write_text("".join(json.dumps({"id": f"c{i}", "input": q}) + "\n" for i, q in
@@ -121,7 +121,7 @@ def test_connect_test_and_run_an_agent_without_a_config(tmp_path, monkeypatch, b
 
     listing = c.get(C, headers=h(RUNNER))
     assert TOKEN not in listing.text and listing.json()["can_manage"] is False
-    row = sqlite3.connect(tmp_path / "runs" / "_platform" / "evalkit.db").execute(
+    row = sqlite3.connect(tmp_path / "runs" / "_platform" / "zenspector.db").execute(
         "SELECT settings, secrets FROM connections").fetchone()
     assert TOKEN not in row[0] and TOKEN not in row[1]                                   # encrypted at rest
 
@@ -210,7 +210,7 @@ def test_resolution_builds_full_blocks_and_cli_refuses_references(tmp_path, monk
     c.post(C, json={"name": "tools", "type": "mcp", "settings": {"url": "https://mcp.example.com/mcp",
                                                                  "model_connection": "gpt"},
                     "secrets": {"token": "mcp-token-123456"}}, headers=h(ADMIN))
-    from evalkit.control import Platform
+    from zenspector.control import Platform
     conns = Platform({}, tmp_path / "runs", tmp_path / "configs", audit_to_db=False).connections   # the worker's view
     out = conns.resolve_config("default", {"system": {"connection": "tools"}, "judge": {"connection": "gpt", "cache": "off"}})
     assert out["system"]["server"] == {"url": "https://mcp.example.com/mcp",
@@ -221,16 +221,16 @@ def test_resolution_builds_full_blocks_and_cli_refuses_references(tmp_path, monk
     with pytest.raises(ConfigError, match="is a model"):
         conns.resolve_config("default", {"system": {"connection": "gpt"}})
 
-    from evalkit import runner
+    from zenspector import runner
     cfg = tmp_path / "ref.yaml"
     cfg.write_text(yaml.safe_dump({"name": "x", "system": {"connection": "tools"},
                                    "dataset": {"path": str(tmp_path / "cases.jsonl")}}), encoding="utf-8")
-    with pytest.raises(ConfigError, match="resolved by the evalkit server"):
+    with pytest.raises(ConfigError, match="resolved by the zenspector server"):
         runner.run(str(cfg), log=lambda *a: None)
 
 
 def test_secret_box_needs_the_same_key(tmp_path, monkeypatch):
-    monkeypatch.delenv("EVALKIT_CONNECTIONS_KEY", raising=False)
+    monkeypatch.delenv("ZENSPECTOR_CONNECTIONS_KEY", raising=False)
     a = SecretBox(key_file=tmp_path / "k")
     token = a.seal({"api_key": "s3cret-value"})
     assert "s3cret" not in token and SecretBox(key_file=tmp_path / "k").open(token) == {"api_key": "s3cret-value"}

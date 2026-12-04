@@ -1,6 +1,6 @@
 # Sample test 2: the real tool-calling agent, scored by an LLM judge.
 # Needs LLM_BASE_URL, LLM_API_KEY and LLM_MODEL in .env (e.g. a free Groq key).
-#   python -m evalkit run examples/sample/sample_agent.yaml
+#   python -m zenspector run examples/sample/sample_agent.yaml
 name: sample-agent
 system:
   type: python
@@ -16,4 +16,4 @@ budget: { max_cost_usd: 1 }          # stop if a paid model would cost more than
 gates:
   task_success: ">=0.80"
   error: "<=0.0"
-output_dir: results/evalkit
+output_dir: results/zenspector

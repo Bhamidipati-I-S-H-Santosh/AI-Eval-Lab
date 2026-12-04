@@ -1,6 +1,6 @@
 # Benchmarks: job platform under load
 
-Published run: 30 November 2026, evalkit 0.3.0. Each scenario ran **3 times
+Published run: 30 November 2026, Zenspector 0.3.0. Each scenario ran **3 times
 after a discarded warm-up**; the table shows the median run, with all three
 throughputs alongside. Raw data: [benchmarks/](benchmarks/).
 
@@ -86,11 +86,11 @@ Profiling with `cProfile`, during the work recorded here:
 
 | Bottleneck | Evidence | Fix |
 |---|---|---|
-| `requests` re-read every environment variable and, on Windows, the registry proxy settings, on every call (`trust_env`) | 1.38 M → 0.55 M Python function calls per 300 agent calls (−60 %); `getproxies_environment` and `os.environ` iteration were the top entries | proxy and CA-bundle settings resolved once per adapter; `HTTP(S)_PROXY` / `NO_PROXY` still honoured (`evalkit/adapters/http_agent.py`) |
+| `requests` re-read every environment variable and, on Windows, the registry proxy settings, on every call (`trust_env`) | 1.38 M → 0.55 M Python function calls per 300 agent calls (−60 %); `getproxies_environment` and `os.environ` iteration were the top entries | proxy and CA-bundle settings resolved once per adapter; `HTTP(S)_PROXY` / `NO_PROXY` still honoured (`zenspector/adapters/http_agent.py`) |
 | Connection pool of 10 for 16+ concurrent calls | calls beyond 10 opened and discarded TCP connections | pool sized to 64 connections |
-| An fsync per saved case, under the file lock | 2.2 ms per fsync on this machine, serialized | grouped fsync: at most every 200 ms plus once when the run's cases finish. A killed process still loses nothing (data reaches the OS at once); a power cut can lose up to 200 ms of results, which are re-run on resume. `fsync: always` restores the old behaviour (`evalkit/storage/local.py`) |
-| Flaky-case detection was O(cases²) | 1.6 s of 2.8 s scoring time at 2,000 cases | single pass (`evalkit/runner.py`) |
-| The dead-job sweep ran on every claim | 2 extra queries per claim | at most every min(5 s, lease/2) (`evalkit/control/jobs.py`) |
+| An fsync per saved case, under the file lock | 2.2 ms per fsync on this machine, serialized | grouped fsync: at most every 200 ms plus once when the run's cases finish. A killed process still loses nothing (data reaches the OS at once); a power cut can lose up to 200 ms of results, which are re-run on resume. `fsync: always` restores the old behaviour (`zenspector/storage/local.py`) |
+| Flaky-case detection was O(cases²) | 1.6 s of 2.8 s scoring time at 2,000 cases | single pass (`zenspector/runner.py`) |
+| The dead-job sweep ran on every claim | 2 extra queries per claim | at most every min(5 s, lease/2) (`zenspector/control/jobs.py`) |
 
 The first three fixes together cut a single 2,000-case job from 24.8 s to
 18.7 s, end to end, against one mock-agent process, before the `trust_env`
@@ -105,15 +105,15 @@ median of three runs.
 
 ## Method
 
-`python -m evalkit bench` (single scenario) and `python scripts/bench_suite.py`
+`python -m zenspector bench` (single scenario) and `python scripts/bench_suite.py`
 (the five scenarios below) run the real platform end to end:
 
 - **Mock agents.** Separate processes answer over HTTP after a set latency
   (Gaussian, mean 50 ms, sd 12.5 ms). They fail 1% of calls with HTTP 500 and
   report 250–450 input and 40–120 output tokens per call. One process serves
   each job: a single Python HTTP server tops out at about 185 calls/s on this
-  machine, so sharing one would measure the mock, not evalkit.
-- **Workers.** Real `evalkit worker` processes on a fresh control-plane
+  machine, so sharing one would measure the mock, not zenspector.
+- **Workers.** Real `zenspector worker` processes on a fresh control-plane
   database (SQLite file, or an embedded PostgreSQL 16 on its own random port).
 - **Jobs.** Ordinary evaluation runs: HTTP adapter, retries (2), per-case
   persistence, scoring, report and gates.
@@ -131,7 +131,7 @@ median of three runs.
   - a control-plane round-trip microbenchmark (claim + heartbeat + complete).
 
 **What this measures, and what it doesn't.**
-- It measures evalkit's own overhead, scaling and resilience.
+- It measures zenspector's own overhead, scaling and resilience.
 - It does not measure an LLM's latency, rate limits or quality. Real agents are
   usually 1–10 s per call, so with real agents the platform overhead below is a
   much smaller share of the total.
@@ -147,7 +147,7 @@ Reproduce:
 pip install -e ".[dev]" pgserver psutil
 python scripts/bench_suite.py                 # about 4 minutes on the machine below
 python scripts/bench_suite.py --quick         # 10x smaller, under a minute
-python -m evalkit bench --cases 5000 --jobs 8 --workers 4 --database postgresql://...   # your own setup
+python -m zenspector bench --cases 5000 --jobs 8 --workers 4 --database postgresql://...   # your own setup
 ```
 
 Raw outputs of the published run: [benchmarks/](benchmarks/) (`suite.json`, and

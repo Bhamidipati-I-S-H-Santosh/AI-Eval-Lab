@@ -1,7 +1,7 @@
 # Evaluate an agent behind an HTTP API. Nothing about the agent's code is needed:
 # only its URL and the shape of its JSON. Try it against the mock agent:
 #   python examples/mock_http_agent.py        (terminal 1)
-#   python -m evalkit run examples/http_agent.yaml   (terminal 2)
+#   python -m zenspector run examples/http_agent.yaml   (terminal 2)
 
 name: http-chatbot
 
@@ -36,4 +36,4 @@ gates:
   source_recall: ">=0.80"
   error: "<=0.0"
 
-output_dir: results/evalkit
+output_dir: results/zenspector

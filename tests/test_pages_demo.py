@@ -38,7 +38,7 @@ def test_pages_demo_build_has_every_page_the_dashboard_reads(tmp_path):
     assert f"/api/v1/compare?a={scored[0]}&b={scored[1]}" in manifest
 
     # every GET path the dashboard builds is covered by the crawl (POST/PUT/DELETE are refused by the shim)
-    ui = (ROOT / "evalkit" / "server" / "static" / "index.html").read_text(encoding="utf-8")
+    ui = (ROOT / "zenspector" / "server" / "static" / "index.html").read_text(encoding="utf-8")
     calls = set(re.findall(r'api\(\s*[`"](/[a-z0-9/_.-]+)', ui))
     shapes = {re.sub(r"(?<=[a-z])\*$", "", re.sub(r"\$\{[^}]*\}", "*", re.sub(r"\$\{[^}]*$", "", c)).split("?")[0])
               for c in re.findall(r'api\(\s*[`"]([^`"]+)', ui)}     # "agreement${q}" -> "agreement"

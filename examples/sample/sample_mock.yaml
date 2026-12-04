@@ -1,7 +1,7 @@
 # Sample test 1: no API key needed.
 # Tests the demo HTTP chatbot (no LLM: it returns the best-matching passage).
 #   terminal 1:  python examples/mock_http_agent.py
-#   terminal 2:  python -m evalkit run examples/sample/sample_mock.yaml
+#   terminal 2:  python -m zenspector run examples/sample/sample_mock.yaml
 name: sample-mock-bot
 system:
   type: http
@@ -19,4 +19,4 @@ run: { repeats: 1, concurrency: 4 }
 gates:
   source_recall: ">=0.80"          # found the right policy document
   error: "<=0.0"
-output_dir: results/evalkit
+output_dir: results/zenspector

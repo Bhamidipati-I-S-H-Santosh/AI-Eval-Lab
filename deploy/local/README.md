@@ -12,20 +12,19 @@ example system's embeddings).
 
 | Service | What it is | Address |
 |---|---|---|
-| `evalkit` | API, dashboard and job workers | http://localhost:8080 |
+| `zenspector` | API, dashboard and job workers | http://localhost:8080 |
 | `worker` | an extra job worker | scale with `--scale worker=3` |
 | `monitor` | scores each conversation agents send in, within seconds | results on the Monitoring page |
-| `postgres` | evalkit's own database (job queue, projects, connections...) | internal only |
+| `postgres` | zenspector's own database (job queue, projects, connections...) | internal only |
 | `otel-collector` | receives agents' OpenTelemetry traces | localhost:4318 |
 | `hr-bot` | the demo HR chatbot, an HTTP agent to evaluate | `http://hr-bot:8766/chat` inside the stack |
 | `mcp-tools` | the policy tools as an MCP server | `http://mcp-tools:8000/mcp` inside the stack |
-| `app` | the Streamlit demo of the RAG pipeline and agent | http://localhost:8501 |
 
 Published ports listen on 127.0.0.1 only. The database is not published at all.
 
 ## Signing in
 
-Open http://localhost:8080 and sign in with the value of `EVALKIT_ADMIN_KEY` in
+Open http://localhost:8080 and sign in with the value of `ZENSPECTOR_ADMIN_KEY` in
 `deploy/local/.env`. `setup.py` creates that file once with random secrets. It is
 git-ignored and never copied into an image.
 
@@ -45,9 +44,9 @@ To evaluate your own agent, open **Connections**, connect it, then start a
 
 ## Agents on another machine: send conversations in
 
-An agent that evalkit cannot call (on another laptop, behind a firewall) can send
+An agent that Zenspector cannot call (on another laptop, behind a firewall) can send
 its conversations instead. Add OpenTelemetry to the agent and point it at the
-dashboard's address with the ingest key (`EVALKIT_INGEST_KEY` in `deploy/local/.env`;
+dashboard's address with the ingest key (`ZENSPECTOR_INGEST_KEY` in `deploy/local/.env`;
 it can only send traces, not read anything):
 
 ```python
@@ -80,13 +79,13 @@ the Monitoring page, usually within 15 seconds. Every hour it also adds a trend 
 by `service.version`, with regression alerts.
 Change `deploy/local/monitor.yaml` to sample fewer conversations or pick metrics.
 This measures real usage; the full evaluation against expected answers still needs
-evalkit to call the agent (Connections).
+Zenspector to call the agent (Connections).
 
 ## Everyday commands
 
 ```bash
 docker compose -f deploy/local/docker-compose.yml ps
-docker compose -f deploy/local/docker-compose.yml logs -f evalkit
+docker compose -f deploy/local/docker-compose.yml logs -f zenspector
 docker compose -f deploy/local/docker-compose.yml up -d --scale worker=3
 docker compose -f deploy/local/docker-compose.yml down        # stop; data is kept
 docker compose -f deploy/local/docker-compose.yml down -v     # stop and delete all data
@@ -99,8 +98,8 @@ python deploy/local/setup.py --public
 ```
 
 This adds a Cloudflare quick tunnel that publishes **only the dashboard** at an
-`https://….trycloudflare.com` address (printed at the end). The demo app,
-database and internal services stay private. The address changes whenever the
+`https://….trycloudflare.com` address (printed at the end). The database
+and internal services stay private. The address changes whenever the
 tunnel restarts, and the site is up only while this machine and Docker run; for a
 permanent address use a named Cloudflare tunnel with your own domain, or a server.
 
@@ -115,20 +114,20 @@ Who can get in:
   then add to `deploy/local/.env`:
 
   ```
-  EVALKIT_AUTH_MODE=oidc
-  EVALKIT_PUBLIC_URL=<public address>
+  ZENSPECTOR_AUTH_MODE=oidc
+  ZENSPECTOR_PUBLIC_URL=<public address>
   OIDC_CLIENT_ID=...
   OIDC_CLIENT_SECRET=...
-  EVALKIT_ADMIN_EMAIL=<your Google email>
+  ZENSPECTOR_ADMIN_EMAIL=<your Google email>
   ```
 
-  and restart: `docker compose -f deploy/local/docker-compose.yml up -d --force-recreate evalkit worker`.
+  and restart: `docker compose -f deploy/local/docker-compose.yml up -d --force-recreate zenspector worker`.
   Everyone who signs in starts as a viewer; you promote people in Project & access.
   API keys keep working alongside it.
 
 ## Keep these safe
 
-- `EVALKIT_CONNECTIONS_KEY` decrypts saved connection secrets. If it is lost,
+- `ZENSPECTOR_CONNECTIONS_KEY` decrypts saved connection secrets. If it is lost,
   every connection's keys must be entered again.
 - `deploy/local/.env` holds all of this deployment's secrets.
 

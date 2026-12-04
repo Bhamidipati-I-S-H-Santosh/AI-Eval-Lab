@@ -1,4 +1,4 @@
-"""Knowledge-base check: claims verified against the knowledge base by evalkit's own search."""
+"""Knowledge-base check: claims verified against the knowledge base by zenspector's own search."""
 from __future__ import annotations
 
 import json
@@ -7,12 +7,12 @@ import re
 import pytest
 import yaml
 
-from evalkit import metrics as M
-from evalkit import runner
-from evalkit.config import validate_config
-from evalkit.errors import ConfigError
-from evalkit.kb_check import KBChecker, _verdict, build_kb_checker
-from evalkit.types import AgentResult, RetrievedDoc, TestCase
+from zenspector import metrics as M
+from zenspector import runner
+from zenspector.config import validate_config
+from zenspector.errors import ConfigError
+from zenspector.kb_check import KBChecker, _verdict, build_kb_checker
+from zenspector.types import AgentResult, RetrievedDoc, TestCase
 
 KB = {
     "leave.md": "Full-time employees get 24 days of paid annual leave per calendar year. "
@@ -158,7 +158,7 @@ def test_config_validation_and_builder(tmp_path):
 
 
 def test_egress_includes_kb_retriever():
-    from evalkit.privacy import egress_hosts
+    from zenspector.privacy import egress_hosts
     hosts = egress_hosts({"kb_check": {"retriever": {"type": "azure_ai_search", "endpoint": "https://kb.search.windows.net",
                                                      "index": "i"}}})
     assert ("kb_check", "kb.search.windows.net") in hosts

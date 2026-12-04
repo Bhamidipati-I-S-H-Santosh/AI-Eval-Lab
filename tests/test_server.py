@@ -11,9 +11,9 @@ pytest.importorskip("starlette")
 pytest.importorskip("httpx")
 from starlette.testclient import TestClient  # noqa: E402
 
-from evalkit.errors import AccessDeniedError, ConfigError  # noqa: E402
-from evalkit.server.app import create_app  # noqa: E402
-from evalkit.server.auth import OidcVerifier  # noqa: E402
+from zenspector.errors import AccessDeniedError, ConfigError  # noqa: E402
+from zenspector.server.app import create_app  # noqa: E402
+from zenspector.server.auth import OidcVerifier  # noqa: E402
 
 VIEWER, RUNNER, ADMIN, INGEST = "viewer-key-0123456789", "runner-key-0123456789", "admin-key-0123456789abc", "ingest-key-0123456789"
 
@@ -24,7 +24,7 @@ def echo_agent(q):
 
 @pytest.fixture
 def server(tmp_path, monkeypatch):
-    monkeypatch.setenv("EVALKIT_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
+    monkeypatch.setenv("ZENSPECTOR_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
     configs = tmp_path / "configs"
     configs.mkdir()
     (tmp_path / "cases.jsonl").write_text("".join(json.dumps({"id": f"c{i}", "input": f"leave {i}?",
@@ -136,7 +136,7 @@ def test_otlp_receiver_json_and_protobuf_and_roles(server):
 
 
 def test_monitoring_detects_regression_between_windows(server, tmp_path):
-    from evalkit.monitor import ingest, monitor
+    from zenspector.monitor import ingest, monitor
     c, app, root = server
     cfg = root / "mon.yaml"
     cfg.write_text(yaml.safe_dump({"name": "prod", "storage": {"type": "local", "root": str(root / "runs")},
@@ -163,7 +163,7 @@ def test_monitoring_detects_regression_between_windows(server, tmp_path):
 
 
 def test_live_monitoring_scores_each_conversation_once(server, monkeypatch):
-    from evalkit import monitor as mon, runner
+    from zenspector import monitor as mon, runner
     c, app, root = server
     cfg_path = root / "live.yaml"         # same storage as the server; its own trace prefix
     cfg_path.write_text(yaml.safe_dump({"name": "live", "storage": {"type": "local", "root": str(root / "runs")},
@@ -216,7 +216,7 @@ def idp():
     jwk.update(kid="k1", use="sig", alg="RS256")
 
     def token(**claims):
-        base = {"iss": "https://idp.example", "aud": "api://evalkit", "exp": int(time.time()) + 600,
+        base = {"iss": "https://idp.example", "aud": "api://zenspector", "exp": int(time.time()) + 600,
                 "preferred_username": "jane@corp.example", "roles": ["EvalRunners"]}
         return jwt.encode({**base, **claims}, key, algorithm="RS256", headers={"kid": "k1"})
     return token, {"keys": [jwk]}
@@ -226,7 +226,7 @@ def _oidc_app(tmp_path, jwks):
     return create_app({"storage": {"type": "local", "root": str(tmp_path / "r")}, "configs_dir": str(tmp_path),
                        "session_secret": "x" * 40,
                        "auth": {"mode": "oidc", "oidc": {
-                           "issuer": "https://idp.example", "audience": "api://evalkit", "client_id": "evalkit-ui",
+                           "issuer": "https://idp.example", "audience": "api://zenspector", "client_id": "zenspector-ui",
                            "roles_claim": "roles", "role_map": {"EvalRunners": "runner", "EvalAdmins": "admin"},
                            "jwks": jwks, "discovery": {"authorization_endpoint": "https://idp.example/authorize",
                                                        "token_endpoint": "https://idp.example/token",
@@ -252,22 +252,22 @@ def test_oidc_bearer_tokens(idp, tmp_path):
 
 def test_oidc_login_flow_checks_state_and_nonce(idp):
     token, jwks = idp
-    v = OidcVerifier(issuer="https://idp.example", client_id="evalkit-ui", audience="api://evalkit", jwks=jwks,
+    v = OidcVerifier(issuer="https://idp.example", client_id="zenspector-ui", audience="api://zenspector", jwks=jwks,
                      roles_claim="roles", role_map={"EvalRunners": "runner"},
                      discovery={"authorization_endpoint": "https://idp.example/authorize",
                                 "token_endpoint": "https://idp.example/token", "jwks_uri": "x"})
     session = {}
-    url = v.login_url("https://evalkit.example/auth/callback", session)
+    url = v.login_url("https://zenspector.example/auth/callback", session)
     assert "state=" in url and session["pkce"]
-    id_token = token(aud="evalkit-ui", nonce=session["nonce"])
+    id_token = token(aud="zenspector-ui", nonce=session["nonce"])
 
     class Http:
         def post(self, url, data, timeout):
             assert data["code_verifier"] and data["grant_type"] == "authorization_code"
             return type("R", (), {"status_code": 200, "json": lambda self: {"id_token": id_token}})()
     with pytest.raises(AccessDeniedError, match="state"):
-        v.complete_login("code", "forged-state", "https://evalkit.example/auth/callback", dict(session), http=Http())
-    p = v.complete_login("code", session["state"], "https://evalkit.example/auth/callback", session, http=Http())
+        v.complete_login("code", "forged-state", "https://zenspector.example/auth/callback", dict(session), http=Http())
+    p = v.complete_login("code", session["state"], "https://zenspector.example/auth/callback", session, http=Http())
     assert p.name == "jane@corp.example" and p.roles == {"runner"}
 
 
@@ -275,7 +275,7 @@ def test_oidc_requires_session_secret_and_none_mode_is_local_only(tmp_path):
     with pytest.raises(ConfigError, match="session_secret"):
         create_app({"auth": {"mode": "oidc", "oidc": {"issuer": "https://idp.example", "jwks": {"keys": []}}},
                     "storage": {"type": "local", "root": str(tmp_path)}})
-    from evalkit.server.app import serve
+    from zenspector.server.app import serve
     with pytest.raises(ConfigError, match="local development"):
         serve(None, host="0.0.0.0")
 
@@ -299,33 +299,33 @@ def test_dashboard_endpoints_cases_compare_progress(server):
     assert c.get("/api/v1/compare?a=../x&b=y", headers=h(VIEWER)).status_code == 400
     assert c.get(f"/api/v1/runs/{ids[0]}/cases").status_code == 401
     html = c.get("/").text
-    assert "evalkit" in html and "<script>" in html
+    assert "zenspector" in html and "<script>" in html
 
 
 def test_dashboard_does_not_open_in_ci(monkeypatch):
-    from evalkit import ui
+    from zenspector import ui
     monkeypatch.setenv("CI", "true")
     assert ui.disabled()
     monkeypatch.delenv("CI")
-    monkeypatch.setenv("EVALKIT_NO_UI", "1")
+    monkeypatch.setenv("ZENSPECTOR_NO_UI", "1")
     assert ui.disabled()
 
 
 def test_api_keys_may_be_environment_or_secret_references(monkeypatch):
     """server.yaml writes keys as "${VAR}" / "${secret:name}": the key, not the reference, must be accepted."""
-    from evalkit.server.auth import Authenticator
-    monkeypatch.setenv("EVALKIT_TEST_ADMIN_KEY", "ek-admin-reference-0123456789")
-    a = Authenticator({"mode": "api_key", "api_keys": {"${EVALKIT_TEST_ADMIN_KEY}": {"name": "admin", "roles": ["admin"]}}})
+    from zenspector.server.auth import Authenticator
+    monkeypatch.setenv("ZENSPECTOR_TEST_ADMIN_KEY", "ek-admin-reference-0123456789")
+    a = Authenticator({"mode": "api_key", "api_keys": {"${ZENSPECTOR_TEST_ADMIN_KEY}": {"name": "admin", "roles": ["admin"]}}})
     assert a.authenticate({"x-api-key": "ek-admin-reference-0123456789"}, None).name == "admin"
     with pytest.raises(AccessDeniedError):
-        a.authenticate({"x-api-key": "${EVALKIT_TEST_ADMIN_KEY}"}, None)
+        a.authenticate({"x-api-key": "${ZENSPECTOR_TEST_ADMIN_KEY}"}, None)
 
 
 def test_oidc_user_roles_for_idps_without_role_claims(monkeypatch):
     """Google sends no roles: named, verified emails get a role; everyone else the default."""
-    monkeypatch.setenv("EVALKIT_TEST_ADMIN_EMAIL", "Owner@Example.com")
+    monkeypatch.setenv("ZENSPECTOR_TEST_ADMIN_EMAIL", "Owner@Example.com")
     v = OidcVerifier(issuer="https://accounts.google.com", client_id="cid", default_role="viewer",
-                     user_roles={"${EVALKIT_TEST_ADMIN_EMAIL}": "admin", "": "admin"}, jwks={"keys": []})
+                     user_roles={"${ZENSPECTOR_TEST_ADMIN_EMAIL}": "admin", "": "admin"}, jwks={"keys": []})
     assert v.principal({"email": "owner@example.com", "email_verified": True}, "oidc").roles == {"admin"}
     assert v.principal({"email": "owner@example.com", "email_verified": False}, "oidc").roles == {"viewer"}
     assert v.principal({"email": "someone@gmail.com", "email_verified": True}, "oidc").roles == {"viewer"}

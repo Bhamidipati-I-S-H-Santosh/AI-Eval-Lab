@@ -66,8 +66,8 @@ def parse_judge(text: str) -> dict:
 
 
 def is_abstention(answer: str) -> bool:
-    # Same scorer as evalkit, validated against hand labels (python -m evalkit.scorer_check).
-    from evalkit.metrics import abstained
+    # Same scorer as Zenspector, validated against hand labels (python -m zenspector.scorer_check).
+    from zenspector.metrics import abstained
     return abstained(answer)
 
 

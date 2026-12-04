@@ -3,10 +3,10 @@
 # Nothing to edit in this file: every connection detail comes from .env
 # (see the "Azure" block in .env.example and docs/azure-quickstart.md).
 #
-#   python -m evalkit validate examples/azure/agent.yaml          # lists any setting still missing
-#   python -m evalkit plugins health examples/azure/agent.yaml    # can it reach the agent, index and judge?
-#   python -m evalkit smoke examples/azure/agent.yaml --n 3       # 3 questions, raw output: check it first
-#   python -m evalkit run examples/azure/agent.yaml               # full run; the dashboard opens on it
+#   python -m zenspector validate examples/azure/agent.yaml          # lists any setting still missing
+#   python -m zenspector plugins health examples/azure/agent.yaml    # can it reach the agent, index and judge?
+#   python -m zenspector smoke examples/azure/agent.yaml --n 3       # 3 questions, raw output: check it first
+#   python -m zenspector run examples/azure/agent.yaml               # full run; the dashboard opens on it
 #
 # Sign-in: no keys by default. Uses your `az login` locally, or a managed /
 # workload identity on a server (Microsoft Entra ID for all three services).
@@ -34,7 +34,7 @@ retriever:                    # the knowledge base: used for the knowledge-base 
   source_field: ${AZURE_SEARCH_SOURCE_FIELD:-metadata_storage_name}   # document name, matched to expected_sources
 
 dataset:
-  path: examples/azure/cases.jsonl     # copy cases.example.jsonl, or: evalkit generate (see the quickstart)
+  path: examples/azure/cases.jsonl     # copy cases.example.jsonl, or: zenspector generate (see the quickstart)
 
 judge:                        # the examiner, inside your own Azure tenant
   provider: azure_openai
@@ -47,7 +47,7 @@ judge:                        # the examiner, inside your own Azure tenant
 abstention:
   method: judge               # the judge decides whether an answer is a genuine "I don't know"
 
-kb_check:                     # verify every claim against the knowledge base with evalkit's own search
+kb_check:                     # verify every claim against the knowledge base with zenspector's own search
   k: 4
 
 run:
@@ -66,4 +66,4 @@ gates:
   abstention: ">=0.80"
   error: "<=0.02"
 
-output_dir: results/evalkit
+output_dir: results/zenspector

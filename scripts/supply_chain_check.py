@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Local supply-chain checks for evalkit (no Docker needed).
+"""Local supply-chain checks for Zenspector (no Docker needed).
 
   1. sbom       CycloneDX SBOM (JSON, spec 1.6) of an installed Python environment
   2. pip-audit  known vulnerabilities in requirements.txt, requirements-ci.txt and
                 in the packages actually installed in that environment
-  3. bandit     SAST on evalkit/, gated at medium severity + medium confidence,
+  3. bandit     SAST on zenspector/, gated at medium severity + medium confidence,
                 minus the triaged findings in scripts/bandit_baseline.json
 
 The tools come from requirements-security.txt and are run with the interpreter
 that runs this script, so install them in a separate virtualenv and point
---env-python at the evalkit environment you want described:
+--env-python at the Zenspector environment you want described:
 
   python -m venv .venv-security
   .venv-security/bin/pip install -r requirements-security.txt
@@ -36,9 +36,9 @@ CHECKS = ("sbom", "pip-audit", "bandit")
 SEVERITY = {"UNDEFINED": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3}
 TOOLS = {"sbom": "cyclonedx_py", "pip-audit": "pip_audit", "bandit": "bandit"}
 # The project itself is not a PyPI dependency. A different, unrelated project
-# named "evalkit" exists on PyPI, so pip-audit results for that name describe
+# named "zenspector" exists on PyPI, so pip-audit results for that name describe
 # someone else's package and are ignored here (see docs/supply-chain.md).
-LOCAL_PROJECTS = {"evalkit"}
+LOCAL_PROJECTS = {"zenspector"}
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -56,7 +56,7 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="requirements files for pip-audit (default: requirements.txt requirements-ci.txt)")
     p.add_argument("--checks", default=",".join(CHECKS),
                    help=f"comma-separated subset of {', '.join(CHECKS)} (default: all)")
-    p.add_argument("--bandit-target", default=str(REPO / "evalkit"), help="directory bandit scans")
+    p.add_argument("--bandit-target", default=str(REPO / "zenspector"), help="directory bandit scans")
     p.add_argument("--bandit-baseline", default=str(REPO / "scripts" / "bandit_baseline.json"),
                    help="triaged findings that do not fail the check ('' for none)")
     p.add_argument("--no-installed-audit", action="store_true",
@@ -111,7 +111,7 @@ def check_sbom(a, out: Path) -> dict:
     note = None
     if os.path.normcase(target) == os.path.normcase(os.path.abspath(sys.executable)):
         note = ("SBOM describes the interpreter running the scanners (scanner packages included); "
-                "pass --env-python <evalkit venv python> to describe only evalkit's environment")
+                "pass --env-python <zenspector venv python> to describe only zenspector's environment")
     return {"status": "ok", "file": dest.name, "spec_version": bom.get("specVersion"),
             "components": len(comps), "environment": target, "note": note}
 

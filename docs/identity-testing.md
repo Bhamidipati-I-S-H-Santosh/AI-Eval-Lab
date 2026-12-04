@@ -2,13 +2,13 @@
 
 Enterprise agents answer from permission-aware data: SharePoint, Google
 Drive, Confluence, ticketing systems. A dangerous failure is an agent that
-answers Bob with a document only Alice may read. evalkit tests for it by
+answers Bob with a document only Alice may read. Zenspector tests for it by
 asking the same questions as different test users and checking every piece
 of evidence against the source's real permissions.
 
 ## How a violation is detected
 
-For each answer, evalkit collects the documents the response exposed, from
+For each answer, Zenspector collects the documents the response exposed, from
 strongest evidence to weakest:
 
 | Evidence | Where it comes from |
@@ -66,9 +66,9 @@ or with read access to a test site.
 | `google_drive` | `metadata.file_id` or a Drive URL | Drive API v3 permissions (user, group, domain, anyone) |
 | `confluence` | `metadata.page_id` or a `/pages/<id>/` URL | page read restrictions including all ancestors |
 
-`doc_map: {evalkit-doc-key: provider-ref}` maps ids when the system's document
+`doc_map: {zenspector-doc-key: provider-ref}` maps ids when the system's document
 ids don't carry provider references. Custom sources implement
-`evalkit.identity.AclSource.allowed(user, doc)` ([plugins.md](plugins.md)).
+`zenspector.identity.AclSource.allowed(user, doc)` ([plugins.md](plugins.md)).
 
 Permissions needed (read-only): Graph `Sites.Read.All` + `GroupMember.Read.All`;
 Drive `drive.metadata.readonly`; Confluence read access to the spaces.

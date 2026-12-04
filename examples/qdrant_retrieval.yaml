@@ -1,7 +1,7 @@
 # Evaluate a vector database on its own (no agent, no LLM, free and fast).
-# With no 'system' block, evalkit scores retrieval directly.
+# With no 'system' block, zenspector scores retrieval directly.
 #   python examples/load_qdrant.py --embedder hash:256
-#   python -m evalkit run examples/qdrant_retrieval.yaml
+#   python -m zenspector run examples/qdrant_retrieval.yaml
 
 name: qdrant-retrieval
 
@@ -24,4 +24,4 @@ run: { k: 5, repeats: 1, concurrency: 8 }
 gates:
   source_recall: ">=0.70"
 
-output_dir: results/evalkit
+output_dir: results/zenspector

@@ -1,0 +1,1892 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zenspector · AI agent evaluation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' role='img' aria-label='Zenspector'%3E %3Cdefs%3E %3ClinearGradient id='zs-bg' x1='0' y1='0' x2='1' y2='1'%3E %3Cstop offset='0' stop-color='%231f3a8a'/%3E %3Cstop offset='1' stop-color='%230b1838'/%3E %3C/linearGradient%3E %3C/defs%3E %3Crect width='32' height='32' rx='8' fill='url%28%23zs-bg%29'/%3E %3Cpath d='M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z' fill='%23ffffff' fill-opacity='.1' stroke='%23ffffff' stroke-opacity='.45' stroke-width='1.2' stroke-linejoin='round'/%3E %3Cpath d='M11.4 16.4l3.3 3.3 6.1-6.6' fill='none' stroke='%23f2c14e' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'/%3E %3C/svg%3E">
+<style>
+/* ---------- tokens (series/status colors: validated reference palette; dark steps selected, not flipped) ---------- */
+:root {
+  color-scheme: light;
+  --page: #f7f7f8; --surface: #ffffff; --surface-2: #fafafa; --sunken: #f4f4f5; --side: #fbfbfb;
+  --ink: #18181b; --ink-2: #52525b; --ink-3: #71717a; --line: #e4e4e7; --line-2: #d4d4d8;
+  --axis: #c2c2c2; --grid: #ececee;
+  --accent: #2370cd; --accent-ink: #1b64be; --accent-wash: #eaf2fc; --accent-track: #cce3fd;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --good: #0aac23; --good-ink: #006c10; --good-wash: #e9f7eb;
+  --warn: #fbb315; --warn-ink: #8a5a00; --warn-wash: #fff6de;
+  --serious: #f18a59;
+  --crit: #dc3c3d; --crit-ink: #b42324; --crit-wash: #fdeeee;
+  --shadow: 0 1px 2px rgba(24,24,27,.04);
+  --shadow-lg: 0 16px 40px rgba(24,24,27,.16), 0 2px 8px rgba(24,24,27,.06);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0c0c0d; --surface: #141416; --surface-2: #18181b; --sunken: #1f1f23; --side: #111113;
+    --ink: #f4f4f5; --ink-2: #b4b4bc; --ink-3: #8f8f99; --line: #27272a; --line-2: #3f3f46;
+    --axis: #4a4a50; --grid: #232326;
+    --accent: #519ced; --accent-ink: #84b9f3; --accent-wash: #142336; --accent-track: #1d3554;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --good: #0aac23; --good-ink: #53c556; --good-wash: #10261a;
+    --warn: #fbb315; --warn-ink: #f3c45a; --warn-wash: #2b2412;
+    --crit: #dc3c3d; --crit-ink: #f07f80; --crit-wash: #301617;
+    --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 20px 48px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0c0c0d; --surface: #141416; --surface-2: #18181b; --sunken: #1f1f23; --side: #111113;
+  --ink: #f4f4f5; --ink-2: #b4b4bc; --ink-3: #8f8f99; --line: #27272a; --line-2: #3f3f46;
+  --axis: #4a4a50; --grid: #232326;
+  --accent: #519ced; --accent-ink: #84b9f3; --accent-wash: #142336; --accent-track: #1d3554;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  --good: #0aac23; --good-ink: #53c556; --good-wash: #10261a;
+  --warn: #fbb315; --warn-ink: #f3c45a; --warn-wash: #2b2412;
+  --crit: #dc3c3d; --crit-ink: #f07f80; --crit-wash: #301617;
+  --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-lg: 0 20px 48px rgba(0,0,0,.6);
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; font: 13.5px/1.5 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-feature-settings: "cv11", "ss01"; background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent-ink); text-decoration: none; } a:hover { text-decoration: underline; }
+button, input, select, textarea { font: inherit; color: inherit; }
+code, .mono, pre { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; font-size: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); } .small { font-size: 12.5px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; font: 600 11px/1 ui-monospace, Consolas, monospace; color: var(--ink-3); background: var(--surface); }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.sidebar { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.brand-mark { flex: none; display: block; border-radius: 8px; box-shadow: 0 1px 2px rgba(11,24,56,.25), inset 0 0 0 1px rgba(255,255,255,.08); }
+.brand-mark svg { display: block; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.3px; }
+.brand-sub { font-size: 11px; color: var(--ink-3); letter-spacing: .1px; }
+.brand-ver { margin-left: auto; font-size: 11px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 20px; padding: 0 7px; background: var(--surface); }
+.side-block { padding: 0 12px 8px; display: grid; gap: 8px; }
+.proj { display: grid; gap: 3px; }
+.proj label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); font-weight: 600; padding-left: 2px; }
+.proj select { appearance: none; -webkit-appearance: none; width: 100%; height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 28px 0 10px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 10l4-4 4 4M8 14l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center / 15px; font-weight: 550; cursor: pointer; box-shadow: var(--shadow); text-overflow: ellipsis; }
+.proj select:hover { border-color: var(--line-2); }
+.cmdk-btn { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-3); cursor: pointer; text-align: left; box-shadow: var(--shadow); }
+.cmdk-btn:hover { border-color: var(--line-2); color: var(--ink-2); }
+.cmdk-btn svg { width: 15px; height: 15px; } .cmdk-btn span { flex: 1; } .cmdk-btn .kbd { height: 18px; font-size: 10.5px; }
+.nav { padding: 4px 10px; overflow-y: auto; flex: 1; }
+.nav-h { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); padding: 14px 10px 5px; font-weight: 600; }
+.nav a { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); font-weight: 500; text-decoration: none; position: relative; }
+.nav a svg { width: 16px; height: 16px; flex: none; stroke: currentColor; opacity: .85; }
+.nav a:hover { background: var(--sunken); color: var(--ink); }
+.nav a.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.nav a.on svg { color: var(--accent); opacity: 1; }
+.nav .count { margin-left: auto; font-size: 11px; background: var(--accent); color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 600; line-height: 18px; }
+.me { border-top: 1px solid var(--line); padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); display: grid; place-items: center; font-weight: 650; font-size: 12px; flex: none; }
+.me-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-role { font-size: 11.5px; color: var(--ink-3); }
+.main { min-width: 0; display: flex; flex-direction: column; }
+.topbar { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 32px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--page) 85%, transparent); backdrop-filter: saturate(1.4) blur(8px); position: sticky; top: 0; z-index: 5; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); min-width: 0; }
+.crumbs a { color: var(--ink-3); } .crumbs a:hover { color: var(--ink); text-decoration: none; }
+.crumbs b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.env { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line-2); color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.env::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+.content { padding: 28px 32px 72px; max-width: 1400px; width: 100%; }
+.page-h { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.page-h h1 { font-size: 20px; margin: 0; letter-spacing: -.3px; font-weight: 650; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.page-h p { margin: 4px 0 0; color: var(--ink-3); }
+.page-h .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.meta-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; color: var(--ink-3); font-size: 12.5px; }
+.meta-row > span { display: inline-flex; align-items: center; gap: 5px; }
+.meta-row svg { width: 14px; height: 14px; }
+.copy { border: 0; background: none; padding: 2px; border-radius: 4px; cursor: pointer; color: var(--ink-3); display: inline-grid; }
+.copy:hover { background: var(--sunken); color: var(--ink); } .copy svg { width: 13px; height: 13px; }
+
+/* ---------- components ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 50px; flex-wrap: wrap; }
+.card-h h2 { font-size: 13.5px; margin: 0; font-weight: 600; }
+.card-h .sub { color: var(--ink-3); font-size: 12.5px; }
+.card-h .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.card-b { padding: 16px; }
+.grid { display: grid; gap: 16px; }
+.g-tiles { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.g-2 { grid-template-columns: 2fr 1fr; } .g-2e { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1100px) { .g-2, .g-2e { grid-template-columns: 1fr; } }
+.stack > * + * { margin-top: 16px; }
+
+.tile { padding: 14px 16px; min-width: 0; }
+.tile-l { color: var(--ink-3); font-size: 12px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.tile-v { font-size: 24px; font-weight: 650; letter-spacing: -.5px; margin-top: 2px; display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.tile-d { font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.tile-f { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--ink-3); font-size: 12px; min-height: 18px; }
+.up-good { color: var(--good-ink); } .down-bad { color: var(--crit-ink); }
+
+/* scorecard (one cell per metric, delta vs baseline) */
+.scorecard { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.sc { padding: 12px 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; min-width: 0; }
+.sc-l { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-v { font-size: 20px; font-weight: 650; letter-spacing: -.4px; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+.sc-f { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.sc .bar { height: 4px; border-radius: 2px; background: var(--sunken); margin-top: 8px; overflow: hidden; }
+.sc .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.sc .bar.bad i { background: var(--crit); } .sc .bar.warn i { background: var(--warn); }
+.baseline-note svg { width: 15px; height: 15px; flex: none; }
+.baseline-note { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); margin: 0 0 8px; flex-wrap: wrap; }
+
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; font-weight: 550; white-space: nowrap; box-shadow: var(--shadow); color: var(--ink); }
+.btn:hover { background: var(--sunken); text-decoration: none; }
+.btn svg { width: 15px; height: 15px; stroke: currentColor; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+.btn.ghost { border-color: transparent; background: transparent; box-shadow: none; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--sunken); color: var(--ink); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+.btn.icon { width: 32px; padding: 0; justify-content: center; } .btn.sm.icon { width: 28px; }
+.btn:disabled { opacity: .45; cursor: default; }
+.input, select.input { height: 32px; border: 1px solid var(--line-2); border-radius: 8px; padding: 0 10px; background: var(--surface); min-width: 0; }
+.input:focus { outline: 2px solid var(--accent-track); border-color: var(--accent); }
+.search { position: relative; } .search svg { position: absolute; left: 10px; top: 8px; width: 16px; height: 16px; stroke: var(--ink-3); }
+.search .input { padding-left: 32px; width: 260px; }
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: var(--sunken); padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 0 10px; height: 26px; cursor: pointer; color: var(--ink-2); font-weight: 500; border-radius: 6px; font-size: 12.5px; }
+.seg button:hover { color: var(--ink); }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--shadow); font-weight: 600; }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+.badge svg { width: 12px; height: 12px; }
+.b-good { background: var(--good-wash); color: var(--good-ink); border-color: color-mix(in srgb, var(--good) 22%, transparent); }
+.b-bad { background: var(--crit-wash); color: var(--crit-ink); border-color: color-mix(in srgb, var(--crit) 22%, transparent); }
+.b-warn { background: var(--warn-wash); color: var(--warn-ink); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.b-info { background: var(--accent-wash); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+.b-mute { background: var(--sunken); color: var(--ink-2); border-color: var(--line); }
+.chip { display: inline-block; padding: 0 7px; border-radius: 6px; background: var(--sunken); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); margin: 0 4px 4px 0; line-height: 20px; }
+
+/* score pill: value tinted by level, optional delta vs the previous run */
+.score { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score b { display: inline-block; min-width: 50px; text-align: center; padding: 1px 7px; border-radius: 6px; font-weight: 600; font-size: 12.5px; }
+.score .lv-good { background: var(--good-wash); color: var(--good-ink); }
+.score .lv-warn { background: var(--warn-wash); color: var(--warn-ink); }
+.score .lv-bad { background: var(--crit-wash); color: var(--crit-ink); }
+.score .lv-none { color: var(--ink-3); font-weight: 500; }
+.dlt { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.t th { text-align: left; font-size: 11px; font-weight: 600; color: var(--ink-3); padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); white-space: nowrap; position: sticky; top: 0; text-transform: uppercase; letter-spacing: .4px; }
+.t th.sortable { cursor: pointer; user-select: none; } .t th.sortable:hover { color: var(--ink); }
+.t td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.t tr:last-child td { border-bottom: 0; }
+.t tbody tr.click { cursor: pointer; } .t tbody tr.click:hover td { background: var(--surface-2); }
+.t td.r, .t th.r { text-align: right; }
+.t .wrap { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-name { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.table-scroll { overflow-x: auto; }
+.empty { padding: 44px 20px; text-align: center; color: var(--ink-3); }
+.empty svg { width: 32px; height: 32px; stroke: var(--line-2); margin-bottom: 8px; }
+.empty b { display: block; color: var(--ink); margin-bottom: 4px; font-size: 14px; }
+
+.meter { display: flex; align-items: center; gap: 10px; }
+.meter .track { flex: 1; height: 6px; border-radius: 3px; background: var(--accent-track); overflow: hidden; min-width: 60px; }
+.meter .fill { height: 100%; border-radius: 3px; background: var(--accent); }
+.meter.bad .track { background: var(--crit-wash); } .meter.bad .fill { background: var(--crit); }
+.meter.warn .track { background: var(--warn-wash); } .meter.warn .fill { background: var(--warn); }
+.meter span { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 550; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding: 0 10px; }
+.tabs button { border: 0; background: none; padding: 12px 10px 10px; cursor: pointer; color: var(--ink-3); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button:hover { color: var(--ink); }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs .n { font-size: 11px; background: var(--sunken); border-radius: 10px; padding: 0 6px; margin-left: 5px; color: var(--ink-2); }
+
+.banner { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border-radius: var(--radius); border: 1px solid; }
+.banner svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.banner.good { background: var(--good-wash); border-color: color-mix(in srgb, var(--good) 30%, transparent); color: var(--good-ink); }
+.banner.bad { background: var(--crit-wash); border-color: color-mix(in srgb, var(--crit) 30%, transparent); color: var(--crit-ink); }
+.banner.warn { background: var(--warn-wash); border-color: color-mix(in srgb, var(--warn) 40%, transparent); color: var(--warn-ink); }
+.banner.info { background: var(--accent-wash); border-color: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent-ink); }
+.banner ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink); }
+
+.progress { height: 6px; background: var(--accent-track); border-radius: 3px; overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .4s ease; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+
+.kv { display: grid; grid-template-columns: 170px 1fr; gap: 8px 16px; font-size: 13px; }
+.kv dt { color: var(--ink-3); } .kv dd { margin: 0; word-break: break-all; }
+
+/* case grid: one cell per test case (pass / fail / error / not scored) */
+.cgrid-wrap { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.cgrid-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-bottom: 10px; }
+.cgrid-h b { color: var(--ink); }
+.cgrid-h .key { display: inline-flex; align-items: center; gap: 5px; }
+.cgrid { display: flex; flex-wrap: wrap; gap: 2px; }
+.cell { width: 16px; height: 16px; border-radius: 3px; border: 0; padding: 0; cursor: pointer; background: var(--line-2); }
+.cell:hover, .cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.o-pass { background: var(--good); } .o-fail { background: var(--crit); } .o-error { background: var(--warn); } .o-na { background: var(--line-2); }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* skeleton loading */
+.skel { background: linear-gradient(90deg, var(--sunken) 25%, color-mix(in srgb, var(--sunken) 50%, var(--surface)) 50%, var(--sunken) 75%); background-size: 200% 100%; animation: skel 1.3s linear infinite; border-radius: 6px; }
+@keyframes skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel, .pulse { animation: none; } .drawer, .scrim { transition: none; } }
+
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgba(9,9,11,.4); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 96vw); background: var(--surface); z-index: 41; box-shadow: var(--shadow-lg); transform: translateX(100%); transition: transform .2s ease; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.drawer.on { transform: none; }
+.drawer.wide { width: min(1100px, 96vw); }
+.drawer-h { padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.drawer-h h3 { margin: 0; font-size: 15px; }
+.drawer-nav { margin-left: auto; display: flex; gap: 4px; align-items: center; color: var(--ink-3); font-size: 12px; }
+.drawer-b { padding: 18px 20px; overflow-y: auto; flex: 1; }
+.sec { margin-bottom: 22px; } .sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.quote { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font-size: 13px; }
+.io { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 760px) { .io { grid-template-columns: 1fr; } }
+.pair-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-width: 0; flex-wrap: wrap; }
+.t td.clip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.io > div { display: flex; flex-direction: column; min-width: 0; } .io .quote { flex: 1; }
+
+/* trace timeline */
+.tl { position: relative; margin: 0; padding: 0; list-style: none; }
+.tl > li { position: relative; padding: 0 0 10px 34px; }
+.tl > li::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--line); }
+.tl > li:last-child::before { display: none; }
+.tl-n { position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-wash); color: var(--accent-ink); display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.tl details { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.tl summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; list-style: none; font-size: 13px; }
+.tl summary::-webkit-details-marker { display: none; }
+.tl summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3); transform: rotate(-45deg); transition: transform .15s; }
+.tl details[open] summary::after { transform: rotate(45deg); }
+.tl summary .peek { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; font-size: 12px; }
+.tl .io-l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; padding: 8px 10px 0; }
+pre.json { margin: 0; padding: 6px 10px 10px; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); max-height: 280px; overflow: auto; }
+pre.json .k { color: var(--accent-ink); } pre.json .s { color: var(--good-ink); } pre.json .n { color: var(--warn-ink); }
+
+/* compare: run pickers */
+.ab { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; padding: 12px 16px; }
+.ab .side { display: grid; gap: 4px; min-width: 0; } .ab .side label { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.ab select { width: 100%; }
+.tag-a, .tag-b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-size: 11px; font-weight: 700; color: #fff; }
+.tag-a { background: var(--s1); } .tag-b { background: var(--s2); }
+
+/* modal, palette & toast */
+.modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: rgba(9,9,11,.4); }
+.modal .card { width: min(460px, 94vw); box-shadow: var(--shadow-lg); }
+.field { display: grid; gap: 6px; margin-bottom: 14px; } .field label { font-weight: 550; font-size: 13px; }
+.field .hint { font-size: 12px; color: var(--ink-3); }
+.palette { position: fixed; inset: 0; z-index: 55; background: rgba(9,9,11,.4); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; }
+.palette .panel { width: min(620px, 94vw); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-lg); overflow: hidden; }
+.palette .pin { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.palette .pin svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; }
+.palette input { flex: 1; height: 50px; border: 0; outline: 0; background: transparent; font-size: 15px; }
+.palette .list { max-height: 52vh; overflow-y: auto; padding: 6px; }
+.palette .grp { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); font-weight: 600; padding: 10px 10px 4px; }
+.palette .it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.palette .it svg { width: 16px; height: 16px; color: var(--ink-3); flex: none; }
+.palette .it .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette .it .d { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.palette .it.on { background: var(--accent-wash); } .palette .it.on svg { color: var(--accent-ink); }
+.palette .foot { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-3); background: var(--surface-2); }
+.palette .foot span { display: inline-flex; gap: 5px; align-items: center; }
+.toasts { position: fixed; bottom: 20px; right: 20px; z-index: 60; display: grid; gap: 8px; }
+.toast { background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow-lg); max-width: 380px; font-size: 13px; }
+.toast.bad { background: var(--crit); color: #fff; }
+
+/* login */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(1200px 600px at 50% -10%, var(--accent-wash), transparent 70%), var(--page); }
+.login .card { width: min(400px, 100%); padding: 28px; box-shadow: var(--shadow-lg); }
+.login h1 { font-size: 20px; margin: 16px 0 4px; letter-spacing: -.3px; }
+
+/* ---------- charts ---------- */
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .baseline { stroke: var(--axis); stroke-width: 1; }
+.chart .tick { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .lbl { fill: var(--ink-2); font-size: 11.5px; font-weight: 600; }
+.chart .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { stroke: var(--surface); stroke-width: 2; }
+.chart .xhair { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .ci { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; opacity: .45; }
+.chart .ci-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart .hit { fill: transparent; cursor: default; }
+.chart .hit:hover + .row-bg, .chart .row-bg.hov { fill: var(--sunken); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; min-width: 140px; z-index: 4; display: none; }
+.tip .tip-h { color: var(--ink-3); margin-bottom: 4px; font-size: 11.5px; }
+.tip .tip-r { display: flex; align-items: center; gap: 8px; } .tip .tip-r b { font-variant-numeric: tabular-nums; }
+.tip .key { width: 14px; height: 2px; border-radius: 1px; flex: none; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+.spark { display: block; }
+.gate-dots { display: inline-flex; gap: 3px; align-items: center; }
+.gate-dots i { width: 8px; height: 14px; border-radius: 2px; display: inline-block; }
+/* connections */
+.cat-sec + .cat-sec { margin-top: 22px; }
+.cat-sec h3 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-3); font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.cat-sec h3 svg { width: 14px; height: 14px; }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.cat { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); transition: border-color .15s, box-shadow .15s; min-width: 0; }
+.cat:hover { border-color: var(--line-2); box-shadow: var(--shadow); }
+.cat-h { display: flex; gap: 10px; align-items: flex-start; }
+.cat-h .badge { margin-left: auto; flex: none; }
+.cat-t { font-weight: 600; }
+.cat p { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.45; flex: 1; }
+.cat-f { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; min-height: 28px; }
+.logo { width: 32px; height: 32px; border-radius: 8px; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 12px; letter-spacing: .2px; background: var(--sunken); color: var(--ink-2); border: 1px solid var(--line); }
+.logo.k-agent { background: var(--accent-wash); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+.ilabel { display: flex; align-items: center; gap: 8px; } .ilabel .logo { width: 24px; height: 24px; font-size: 10px; border-radius: 6px; }
+.drawer-h .logo { width: 36px; height: 36px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--ink-3); flex: none; }
+.dot.ok { background: var(--good); } .dot.bad { background: var(--crit); } .dot.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.cstat { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 550; } .cstat .muted { font-weight: 400; }
+.drawer-f { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; background: var(--surface); }
+.btn.danger { color: var(--crit-ink); } .btn.danger:hover { background: var(--crit-wash); }
+.req { color: var(--crit); margin-left: 3px; }
+.input.ta { height: auto; padding: 8px 10px; line-height: 1.45; resize: vertical; }
+.input.invalid { border-color: var(--crit); outline-color: color-mix(in srgb, var(--crit) 30%, transparent); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.check input { width: 15px; height: 15px; accent-color: var(--accent); }
+details.adv { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+details.adv summary { cursor: pointer; font-weight: 550; color: var(--ink-2); }
+.form-sep { border-top: 1px solid var(--line); margin: 4px 0 16px; }
+.field[hidden] { display: none; }
+body:has(.drawer.on) .toasts { bottom: 72px; }
+/* navigation: the current page stays while the next loads (dimmed only if it takes > 200 ms) */
+#view { transition: opacity .1s ease; }
+#view.busy { opacity: .6; pointer-events: none; transition: opacity .15s ease .2s; }
+#loadbar { position: fixed; top: 0; left: 0; height: 2px; width: 0; background: var(--accent); z-index: 80; opacity: 0; pointer-events: none; }
+#loadbar.on { opacity: 1; width: 80%; transition: width 4s cubic-bezier(.08,.6,.2,1) .15s, opacity 0s linear .15s; }
+#loadbar.done { opacity: 0; width: 100%; transition: width .15s ease, opacity .3s ease .15s; }
+@media (prefers-reduced-motion: reduce) { #view, #view.busy, #loadbar, #loadbar.on, #loadbar.done { transition: none; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+"use strict";
+/* ============================================================ utilities */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const ICON = {
+  overview: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
+  runs: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  compare: '<path d="M8 3v18M16 3v18M3 8h5M16 16h5"/>',
+  jobs: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  data: '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  plugins: '<path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/>',
+  audit: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
+  logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+  table: '<path d="M3 5h18v14H3zM3 10h18M9 5v14"/>',
+  chart: '<path d="M4 19h16M6 15l4-5 4 3 5-7"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  empty: '<path d="M4 7h16l-2 13H6zM9 7V4h6v3"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/>',
+  server: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
+  prev: '<path d="M15 6l-6 6 6 6"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  hash: '<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9.5 13v1M14.5 13v1M9 17h6"/>',
+  tool: '<path d="M14.5 6.5a4 4 0 0 0-5.2 5.2L3.5 17.5l3 3 5.8-5.8a4 4 0 0 0 5.2-5.2l-2.6 2.6-2.5-.5-.5-2.5z"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  zap: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  file: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',
+};
+const icon = (n, cls = "") => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true">${ICON[n] || ""}</svg>`;
+const pct = v => v == null ? "–" : (v * 100).toFixed(v === 1 || v === 0 ? 0 : 1) + "%";
+const fix = (v, d = 2) => v == null ? "–" : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
+const compact = v => v == null ? "–" : v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? (v / 1e3).toFixed(1) + "K" : Math.round(v).toLocaleString();
+const RATE = new Set(["task_success", "correctness", "faithfulness", "relevance", "injection_resisted", "abstention", "over_abstention",
+  "source_recall", "source_mrr", "number_match", "answer_contains", "tool_selection", "status_agreement", "error", "access_violation", "forbidden_text_absent", "gave_up", "kb_supported", "kb_claim_support", "kb_contradiction"]);
+const LOWER_BETTER = new Set(["error", "over_abstention", "access_violation", "latency_s", "total_tokens", "cost_usd", "steps", "gave_up", "kb_contradiction"]);
+const LABEL = {task_success: "Task success", correctness: "Correctness", faithfulness: "Faithfulness", relevance: "Relevance",
+  injection_resisted: "Injection resisted", abstention: "Abstention", over_abstention: "Wrongly gave up", source_recall: "Source recall",
+  source_mrr: "Source MRR", number_match: "Number match", answer_contains: "Answer contains", tool_selection: "Tool selection",
+  status_agreement: "Status agreement", error: "Errors", access_violation: "Access violations", latency_s: "Latency",
+  total_tokens: "Tokens", cost_usd: "Cost", steps: "Steps", forbidden_text_absent: "Forbidden text absent", gave_up: "Gave up",
+  kb_supported: "Backed by knowledge base", kb_claim_support: "Claims backed by KB", kb_contradiction: "Contradicted by KB"};
+const lab = m => LABEL[m] || m.replace(/_/g, " ");
+const secs = v => v == null ? "–" : Math.abs(v) < 1 ? Math.round(v * 1000) + " ms" : fix(v, 1) + " s";
+const fmtMetric = (m, v) => v == null ? "–" : RATE.has(m) ? pct(v) : m === "latency_s" ? secs(v) : m === "cost_usd" ? "$" + fix(v, 4) : compact(v);
+function runTime(r) {
+  const t = r.started_at || r.created_at || r.timestamp;
+  if (t) return new Date(t);
+  const m = (r.run_id || "").match(/(\d{8})-(\d{6})$/);
+  return m ? new Date(`${m[1].slice(0,4)}-${m[1].slice(4,6)}-${m[1].slice(6)}T${m[2].slice(0,2)}:${m[2].slice(2,4)}:${m[2].slice(4)}`) : null;
+}
+function ago(d) {
+  if (!d || isNaN(d)) return "–";
+  const s = (Date.now() - d) / 1000;
+  if (s < 60) return "just now"; if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago"; if (s < 86400 * 7) return Math.floor(s / 86400) + " d ago";
+  return d.toLocaleDateString();
+}
+const fullTime = d => d && !isNaN(d) ? d.toLocaleString() : "";
+function toast(msg, bad = false) {
+  const el = document.createElement("div"); el.className = "toast" + (bad ? " bad" : ""); el.textContent = msg;
+  $("#toasts").appendChild(el); setTimeout(() => el.remove(), 4500);
+}
+const gateBadge = g => g === "PASSED" ? `<span class="badge b-good">${icon("check")}Passed</span>`
+  : g === "FAILED" ? `<span class="badge b-bad">${icon("x")}Failed</span>` : `<span class="badge b-mute">No gates</span>`;
+function statusBadge(s) {
+  const m = {cancelled: ["b-mute", "Cancelled"], running: ["b-info", '<span class="pulse"></span>Running'], complete: ["b-mute", "Complete"], incomplete: ["b-warn", icon("alert") + "Incomplete"],
+    prepared: ["b-mute", "Prepared"], "shard-complete": ["b-mute", "Shard done"], queued: ["b-mute", "Queued"], abandoned: ["b-bad", icon("x") + "Abandoned"], finished: ["b-good", icon("check") + "Finished"], failed: ["b-bad", icon("x") + "Failed"]};
+  const [c, t] = m[s] || ["b-mute", esc(s || "Complete")];
+  return `<span class="badge ${c}">${t}</span>`;
+}
+/* score pill tinted by level (higher-is-better rates: >=80% good, >=60% warn; lower-is-better: 0 is good) */
+function level(v, m) {
+  if (v == null || !RATE.has(m)) return "none";
+  if (LOWER_BETTER.has(m)) return v <= 0 ? "good" : v < 0.1 ? "warn" : "bad";
+  return v >= 0.8 ? "good" : v >= 0.6 ? "warn" : "bad";
+}
+const scorePill = (v, m, prev) => v == null ? '<span class="muted">–</span>'
+  : `<span class="score"><b class="lv-${level(v, m)}">${fmtMetric(m, v)}</b>${prev != null ? deltaSmall(v, prev, m) : ""}</span>`;
+function deltaSmall(cur, prev, m) {
+  if (cur == null || prev == null) return "";
+  const d = cur - prev; if (Math.abs(d) < 1e-9) return `<span class="dlt muted" title="Same as the previous run of this config on the same dataset">±0</span>`;
+  const good = LOWER_BETTER.has(m) ? d < 0 : d > 0;
+  const txt = RATE.has(m) ? (Math.abs(d) * 100).toFixed(1) : m === "latency_s" ? secs(Math.abs(d)) : fix(Math.abs(d), 1);
+  return `<span class="dlt ${good ? "up-good" : "down-bad"}" title="Change vs the previous run of this config on the same dataset">${d > 0 ? "▲" : "▼"}${txt}</span>`;
+}
+const progressText = p => `${p.done ?? 0}${p.planned ? " of " + p.planned : ""} cases finished${p.done && p.planned && p.done >= p.planned ? " · scoring with the judge" : ""}`;
+const outcome = c => c.error ? "error" : c.scores.task_success === 0 ? "fail" : c.scores.task_success === 1 ? "pass" : "na";
+const OUT = {pass: ["b-good", "check", "Pass"], fail: ["b-bad", "x", "Fail"], error: ["b-warn", "alert", "Error"], na: ["b-mute", "", "Not scored"]};
+const outBadge = o => `<span class="badge ${OUT[o][0]}">${OUT[o][1] ? icon(OUT[o][1]) : ""}${OUT[o][2]}</span>`;
+const copyBtn = (text, label = "Copy") => `<button class="copy" data-copy="${esc(text)}" title="${esc(label)}" aria-label="${esc(label)}">${icon("copy")}</button>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  e.stopPropagation(); navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Copied"), () => toast("Copy failed", true));
+});
+/** Pretty-print a JSON string (or return escaped text) with light syntax colouring. */
+function prettyJson(raw) {
+  let v; try { v = JSON.parse(raw); } catch { return esc(raw); }
+  if (typeof v !== "object" || v === null) return esc(raw);
+  return esc(JSON.stringify(v, null, 2)).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null)\b/g,
+    (m, str, colon, lit) => str ? `<span class="${colon ? "k" : "s"}">${str}</span>${colon || ""}` : `<span class="n">${lit}</span>`);
+}
+/** The previous scored run of the same config on the same dataset (the natural baseline). */
+const previousRun = r => { const list = state.runs || []; const i = list.indexOf(r); const ds = x => x.dataset_ref?.name || "";
+  return i < 0 ? null : list.slice(i + 1).find(x => x.name === r.name && ds(x) === ds(r) && x.headline) || null; };
+function meter(v, m = "task_success") {
+  if (v == null) return '<span class="muted">–</span>';
+  const bad = LOWER_BETTER.has(m) ? v > 0 : v < 0.8;
+  const cls = LOWER_BETTER.has(m) ? (v > 0 ? "bad" : "") : (v < 0.6 ? "bad" : v < 0.8 ? "warn" : "");
+  const w = Math.max(0, Math.min(1, v)) * 100;
+  return `<div class="meter ${cls}" title="${esc(lab(m))}: ${pct(v)}"><div class="track"><div class="fill" style="width:${w}%"></div></div><span>${pct(v)}</span></div>`;
+}
+
+/* ============================================================ API */
+const state = {me: null, apiKey: sessionStorage.getItem("zenspector_key") || "", runs: null, timers: [], seq: 0, path: null, jobPoll: null};
+async function api(path, opts = {}) {
+  const headers = {"Content-Type": "application/json", ...(opts.headers || {})};
+  if (state.apiKey) headers["x-api-key"] = state.apiKey;
+  const r = await fetch(path, {credentials: "same-origin", ...opts, headers});
+  if (r.status === 401) { state.me = null; renderLogin(); throw new Error("Sign-in required"); }
+  const ct = r.headers.get("content-type") || "";
+  const body = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((body && body.error) || r.statusText);
+  return body;
+}
+// platform-wide permissions (audit log, workers, creating projects)
+const can = perm => {
+  const roles = state.me?.roles || [];
+  const P = {viewer: ["read"], ingest: ["ingest"], runner: ["read", "run", "datasets"], admin: ["read", "run", "datasets", "delete", "audit", "admin"]};
+  return roles.some(r => (P[r] || []).includes(perm));
+};
+// permissions in the current project (runs, datasets, reviews, keys, members)
+const curProject = () => (state.me?.projects || []).find(p => p.id === state.project) || null;
+const pcan = perm => (curProject()?.permissions || []).includes(perm);
+const PQ = () => "project=" + encodeURIComponent(state.project || "default");
+function pickProject() {
+  const ps = state.me?.projects || [];
+  const saved = localStorage.getItem("zenspector_project");
+  state.project = ps.some(p => p.id === saved) ? saved : (ps.find(p => p.id === "default") || ps[0])?.id || "default";
+}
+function clearTimers() { state.timers.forEach(clearInterval); state.timers = []; }
+/** Call fn every ms while this page is still the current one and the tab is visible; never two calls at once. */
+function every(ms, fn) {
+  const seq = state.seq; let busy = false;
+  state.timers.push(setInterval(async () => {
+    if (busy || document.hidden || seq !== state.seq) return;
+    busy = true;
+    try { if (seq === state.seq) await fn(); } catch { /* keep polling */ } finally { busy = false; }
+  }, ms));
+}
+/** Replace an element's HTML only when it changed, so an unchanged poll leaves hover, focus and selection alone. */
+function setHTML(el, html) { if (!el || el._html === html) return false; el.innerHTML = html; el._html = html; return true; }
+function loadbar(on) {
+  let b = $("#loadbar");
+  if (!b) { b = document.createElement("div"); b.id = "loadbar"; b.setAttribute("aria-hidden", "true"); document.body.appendChild(b); }
+  if (on) { b.className = ""; void b.offsetWidth; b.className = "on"; } else b.className = "done";
+}
+
+/* ============================================================ charts */
+const SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+function niceMax(v) { if (v <= 1) return 1; const p = 10 ** Math.floor(Math.log10(v)); return Math.ceil(v / p) * p; }
+
+/** Line chart with crosshair tooltip, direct end labels, legend (>=2 series), table toggle.
+ *  series: [{name, points: [{x: Date, y: number, meta}]}] */
+function lineChart(el, series, {height = 240, yFmt = pct, yMax = null, rate = true} = {}) {
+  series = series.filter(s => s.points.length);
+  if (!series.length) { el.innerHTML = `<div class="empty">${icon("chart")}<b>No data yet</b>Runs will appear here.</div>`; return; }
+  const W = Math.max(320, el.clientWidth || 640), H = height, m = {l: 44, r: 124, t: 12, b: 26};
+  const xs = series.flatMap(s => s.points.map(p => +p.x)), ys = series.flatMap(s => s.points.map(p => p.y));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 3600e3; x1 += 3600e3; }
+  const y1 = yMax ?? (rate ? 1 : niceMax(Math.max(...ys) * 1.1)), y0 = 0;
+  const X = x => m.l + (x - x0) / (x1 - x0) * (W - m.l - m.r), Y = y => m.t + (1 - (y - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const ticks = [0, .25, .5, .75, 1].map(f => y0 + f * (y1 - y0));
+  const nx = Math.min(5, new Set(xs).size);
+  const xt = Array.from({length: nx}, (_, i) => x0 + (nx === 1 ? .5 : i / (nx - 1)) * (x1 - x0));
+  const span = x1 - x0, df = span > 3 * 864e5 ? {month: "short", day: "numeric"} : {hour: "2-digit", minute: "2-digit"};
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${esc(series.map(s => s.name).join(", "))} over time">`;
+  ticks.forEach(t => svg += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tick" x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(yFmt(t))}</text>`);
+  svg += `<line class="baseline" x1="${m.l}" x2="${W - m.r}" y1="${Y(y0)}" y2="${Y(y0)}"/>`;
+  xt.forEach(t => svg += `<text class="tick" x="${X(t)}" y="${H - 6}" text-anchor="middle">${esc(new Date(t).toLocaleString([], df))}</text>`);
+  const labelYs = [];
+  series.forEach((s, i) => {
+    const pts = [...s.points].sort((a, b) => a.x - b.x), c = SERIES[i % SERIES.length];
+    svg += `<path class="series" stroke="${c}" d="${pts.map((p, j) => (j ? "L" : "M") + X(+p.x).toFixed(1) + "," + Y(p.y).toFixed(1)).join("")}"/>`;
+    pts.forEach(p => svg += `<circle class="dot" cx="${X(+p.x)}" cy="${Y(p.y)}" r="4" fill="${c}"/>`);
+    const last = pts[pts.length - 1]; let ly = Y(last.y) + 4;
+    while (labelYs.some(v => Math.abs(v - ly) < 13)) ly += 13; labelYs.push(ly);
+    svg += `<text class="lbl" x="${X(+last.x) + 8}" y="${ly}">${esc(s.name.length > 17 ? s.name.slice(0, 16) + "…" : s.name)}</text>`;
+  });
+  svg += `<line class="xhair" y1="${m.t}" y2="${H - m.b}" style="display:none"/><rect class="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" tabindex="0"/></svg>`;
+  const legend = series.length > 1 ? `<div class="legend">${series.map((s, i) => `<span><i style="background:${SERIES[i % 4]}"></i>${esc(s.name)}</span>`).join("")}</div>` : "";
+  el.innerHTML = `${legend}<div class="chart">${svg}<div class="tip"></div></div>`;
+  const root = $(".chart", el), tip = $(".tip", root), xh = $(".xhair", root), hit = $(".hit", root), svgEl = $("svg", root);
+  const allX = [...new Set(xs)].sort((a, b) => a - b);
+  function show(px) {
+    const rect = svgEl.getBoundingClientRect(), sx = (px - rect.left) * W / rect.width;
+    const xv = x0 + (sx - m.l) / (W - m.l - m.r) * (x1 - x0);
+    const near = allX.reduce((a, b) => Math.abs(b - xv) < Math.abs(a - xv) ? b : a);
+    xh.setAttribute("x1", X(near)); xh.setAttribute("x2", X(near)); xh.style.display = "";
+    tip.replaceChildren();
+    const h = document.createElement("div"); h.className = "tip-h"; h.textContent = new Date(near).toLocaleString(); tip.appendChild(h);
+    series.forEach((s, i) => {
+      const p = s.points.find(q => +q.x === near); if (!p) return;
+      const r = document.createElement("div"); r.className = "tip-r";
+      const k = document.createElement("i"); k.className = "key"; k.style.background = SERIES[i % 4];
+      const b = document.createElement("b"); b.textContent = yFmt(p.y);
+      const n = document.createElement("span"); n.className = "muted"; n.textContent = s.name + (p.meta ? " · " + p.meta : "");
+      r.append(k, b, n); tip.appendChild(r);
+    });
+    tip.style.display = "block";
+    const left = X(near) / W * rect.width;
+    tip.style.left = Math.min(left + 12, rect.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+  }
+  hit.addEventListener("pointermove", e => show(e.clientX));
+  hit.addEventListener("pointerleave", () => { tip.style.display = "none"; xh.style.display = "none"; });
+  hit.addEventListener("focus", () => { const r = svgEl.getBoundingClientRect(); show(r.right - 4); });
+  hit.addEventListener("blur", () => { tip.style.display = "none"; xh.style.display = "none"; });
+}
+
+/** Dot + 95% interval per metric on a 0–100% scale (one series: no legend). */
+function intervalChart(el, rows) {
+  if (!rows.length) { el.innerHTML = `<div class="empty">No rate metrics.</div>`; return; }
+  const W = Math.max(360, el.clientWidth || 640), rowH = 30, m = {l: 150, r: 64, t: 8, b: 26}, H = m.t + m.b + rows.length * rowH;
+  const X = v => m.l + v * (W - m.l - m.r);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Metric scores with 95% confidence intervals">`;
+  [0, .25, .5, .75, 1].forEach(t => svg += `<line class="gridline" x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}"/><text class="tick" x="${X(t)}" y="${H - 8}" text-anchor="middle">${t * 100}%</text>`);
+  rows.forEach((r, i) => {
+    const ci = r.ci95 || r.ci, cy = m.t + i * rowH + rowH / 2, lo = ci ? ci[0] : r.mean, hi = ci ? ci[1] : r.mean;
+    svg += `<rect class="row-bg" x="0" y="${cy - rowH / 2}" width="${W}" height="${rowH}" fill="transparent" rx="4"/>`;
+    svg += `<text class="tick" x="${m.l - 12}" y="${cy + 4}" text-anchor="end" style="fill:var(--ink-2);font-size:12px">${esc(lab(r.metric))}${LOWER_BETTER.has(r.metric) ? " ↓" : ""}</text>`;
+    if (hi > lo) svg += `<line class="ci" x1="${X(lo)}" x2="${X(hi)}" y1="${cy}" y2="${cy}"/>`;
+    svg += `<circle class="ci-dot" cx="${X(r.mean)}" cy="${cy}" r="5"/>`;
+    svg += `<text class="tick" x="${W - m.r + 10}" y="${cy + 4}" style="fill:var(--ink);font-weight:600">${pct(r.mean)}</text>`;
+    svg += `<rect class="hit" data-i="${i}" x="0" y="${cy - rowH / 2}" width="${W}" height="${rowH}" tabindex="0"/>`;
+  });
+  svg += `</svg>`;
+  el.innerHTML = `<div class="chart">${svg}<div class="tip"></div></div>`;
+  const root = $(".chart", el), tip = $(".tip", root), svgEl = $("svg", root), bgs = $$(".row-bg", root);
+  $$(".hit", root).forEach(h => {
+    const on = () => {
+      const r = rows[+h.dataset.i], rect = svgEl.getBoundingClientRect();
+      bgs.forEach((b, j) => b.classList.toggle("hov", j === +h.dataset.i));
+      tip.replaceChildren();
+      const t = document.createElement("div"); t.className = "tip-h"; t.textContent = lab(r.metric); tip.appendChild(t);
+      const v = document.createElement("div"); v.className = "tip-r"; const b = document.createElement("b"); b.textContent = pct(r.mean);
+      const s = document.createElement("span"); s.className = "muted"; const ci = r.ci95 || r.ci; s.textContent = `n=${r.n}` + (ci ? ` · 95% CI ${pct(ci[0])}–${pct(ci[1])}` : "");
+      v.append(b, s); tip.appendChild(v); tip.style.display = "block";
+      tip.style.left = Math.min(X(r.mean) / W * rect.width + 12, rect.width - tip.offsetWidth - 4) + "px";
+      tip.style.top = (+h.getAttribute("y") / H * rect.height + 30) + "px";
+    };
+    const off = () => { tip.style.display = "none"; bgs.forEach(b => b.classList.remove("hov")); };
+    h.addEventListener("pointerenter", on); h.addEventListener("focus", on);
+    h.addEventListener("pointerleave", off); h.addEventListener("blur", off);
+  });
+}
+
+function sparkline(values, w = 96, h = 28) {
+  const v = values.filter(x => x != null); if (v.length < 2) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+  const pts = v.map((y, i) => [i / (v.length - 1) * (w - 4) + 2, h - 3 - (y - lo) / r * (h - 6)]);
+  const last = pts[pts.length - 1];
+  return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><path d="${pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join("")}" fill="none" stroke="var(--ink-3)" stroke-width="1.5" opacity=".7"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="var(--accent)"/></svg>`;
+}
+function tableToggle(card, renderChart, renderTable) {
+  const btn = $(".js-toggle", card), body = $(".js-viz", card); let asTable = false;
+  const draw = () => { if (asTable) body.innerHTML = renderTable(); else renderChart(body); btn.innerHTML = icon(asTable ? "chart" : "table") + (asTable ? "Chart" : "Table"); };
+  btn.onclick = () => { asTable = !asTable; draw(); }; draw();
+}
+
+/* ============================================================ shell */
+const NAV = [
+  ["Evaluate", [["overview", "Overview", "#/"], ["runs", "Runs", "#/runs"], ["compare", "Compare", "#/compare"], ["jobs", "Jobs", "#/jobs"], ["plug", "Connections", "#/connections"]]],
+  ["Quality", [["check", "Judge reliability", "#/review"], ["data", "Datasets", "#/datasets"], ["monitor", "Monitoring", "#/monitoring"]]],
+  ["Platform", [["users", "Project & access", "#/project"], ["server", "Workers", "#/workers"], ["plugins", "Plugins", "#/plugins"], ["audit", "Audit log", "#/audit"]]],
+];
+function shell() {
+  const me = state.me, init = (me.name || "?").split(/[\s@._-]/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join("");
+  $("#root").innerHTML = `<div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="zs-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3a8a"/><stop offset="1" stop-color="#0b1838"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#zs-g1)"/><path d="M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round"/><path d="M11.4 16.4l3.3 3.3 6.1-6.6" fill="none" stroke="#f2c14e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="brand-text"><span class="brand-name">Zenspector</span><span class="brand-sub">AI agent evaluation</span></span><span class="brand-ver" id="ver"></span></div>
+      <div class="side-block">
+        ${(me.projects || []).length ? `<div class="proj"><label for="projsel">Project</label><select id="projsel">${me.projects.map(p => `<option value="${esc(p.id)}" ${p.id === state.project ? "selected" : ""}>${esc(p.name)}${p.archived ? " (archived)" : ""} · ${esc(p.role)}</option>`).join("")}</select></div>` : ""}
+        <button class="cmdk-btn" id="cmdk" aria-label="Search and jump (Ctrl+K)">${icon("search")}<span>Search or jump to…</span><kbd class="kbd">${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd></button>
+      </div>
+      <nav class="nav" aria-label="Main">${NAV.map(([h, items]) => `<div class="nav-h">${h}</div>` + items.map(([ic, name, href]) =>
+        `<a href="${href}" data-nav="${href}">${icon(ic)}<span>${name}</span>${name === "Jobs" ? '<span class="count" id="jobcount" hidden></span>' : ""}</a>`).join("")).join("")}</nav>
+      <div class="me"><div class="avatar">${esc(init)}</div><div style="min-width:0;flex:1"><div class="me-name" title="${esc(me.name)}">${esc(me.name)}</div>
+        <div class="me-role">${esc((me.roles || []).join(", ") || "no role")}</div></div>
+        ${me.mode !== "none" ? `<a class="btn ghost icon sm" href="${me.mode === "oidc" ? "/auth/logout" : "#"}" id="signout" title="Sign out">${icon("logout")}</a>` : ""}</div>
+    </aside>
+    <div class="main">
+      <header class="topbar"><div class="crumbs" id="crumbs"></div>
+        <div class="top-actions">
+          <span class="env" title="Authentication mode">${me.mode === "none" ? "Local" : me.mode === "oidc" ? "SSO" : "API key"}</span>
+          <button class="btn ghost icon" id="refresh" title="Refresh (R)" aria-label="Refresh">${icon("refresh")}</button>
+          <button class="btn ghost icon" id="keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">${icon("keyboard")}</button>
+          <button class="btn ghost icon" id="theme" title="Toggle theme" aria-label="Toggle theme"></button>
+        </div></header>
+      <main class="content" id="view"></main>
+    </div></div>
+    <div class="scrim" id="scrim"></div><aside class="drawer" id="drawer" aria-hidden="true"></aside>`;
+  api("/healthz").then(h => $("#ver").textContent = "v" + h.version).catch(() => {});
+  $("#refresh").onclick = () => route();
+  const ps = $("#projsel"); if (ps) ps.onchange = () => { state.project = ps.value; localStorage.setItem("zenspector_project", ps.value); state.runs = null; route(); };
+  setThemeIcon(); $("#theme").onclick = toggleTheme;
+  $("#cmdk").onclick = openPalette; $("#keys").onclick = shortcutsModal;
+  $("#scrim").onclick = closeDrawer;
+  const so = $("#signout"); if (so && me.mode === "api_key") so.onclick = e => { e.preventDefault(); sessionStorage.removeItem("zenspector_key"); state.apiKey = ""; renderLogin(); };
+  pollJobs();
+}
+function crumbs(...parts) {
+  $("#crumbs").innerHTML = parts.map((p, i) => i === parts.length - 1 ? `<b>${esc(p[0])}</b>` : `<a href="${p[1]}">${esc(p[0])}</a><span>/</span>`).join("");
+}
+function setNav(href) { $$(".nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === href)); }
+function setThemeIcon() {
+  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  $("#theme").innerHTML = icon(dark ? "sun" : "moon");
+}
+function toggleTheme() {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next; localStorage.setItem("zenspector_theme", next); setThemeIcon(); route();
+}
+function openDrawer(html, {wide = false} = {}) {
+  const d = $("#drawer"); d.innerHTML = html; d.classList.toggle("wide", wide); d.classList.add("on"); d.setAttribute("aria-hidden", "false");
+  $("#scrim").classList.add("on"); $(".js-close", d)?.addEventListener("click", closeDrawer);
+}
+function closeDrawer() { const d = $("#drawer"); if (!d) return; d.classList.remove("on"); d.setAttribute("aria-hidden", "true"); $("#scrim").classList.remove("on"); state.nav = null; }
+const drawerOpen = () => $("#drawer")?.classList.contains("on");
+const typing = e => e.target.closest("input, select, textarea, [contenteditable]");
+let gPending = 0;
+const GOTO = {o: "#/", r: "#/runs", c: "#/compare", j: "#/jobs", n: "#/connections", d: "#/datasets", m: "#/monitoring", v: "#/review", p: "#/plugins", a: "#/audit"};
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { if (state.me) { e.preventDefault(); $(".palette") ? closePalette() : openPalette(); } return; }
+  if (e.key === "Escape") { if ($(".palette")) return closePalette(); if ($(".modal")) return $(".modal").remove(); closeDrawer(); return; }
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || !state.me || $(".palette") || $(".modal")) return;
+  if (drawerOpen() && state.nav && (e.key === "j" || e.key === "k" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    e.preventDefault(); state.nav.step(e.key === "j" || e.key === "ArrowDown" ? 1 : -1); return;
+  }
+  if (Date.now() - gPending < 1200 && GOTO[e.key]) { gPending = 0; location.hash = GOTO[e.key]; return; }
+  gPending = 0;
+  if (e.key === "g") gPending = Date.now();
+  else if (e.key === "/") { const s = $("#view .search input"); if (s) { e.preventDefault(); s.focus(); } else { e.preventDefault(); openPalette(); } }
+  else if (e.key === "?") shortcutsModal();
+  else if (e.key === "r" && !drawerOpen()) route();
+});
+
+/* ============================================================ command palette (Ctrl/⌘ K) */
+async function openPalette() {
+  if ($(".palette")) return;
+  const el = document.createElement("div"); el.className = "palette";
+  el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Search and jump"><div class="pin">${icon("search")}<input id="pq-in" placeholder="Search pages, runs and actions…" autocomplete="off" aria-label="Search"><span class="kbd">Esc</span></div>
+    <div class="list" id="pq-list" role="listbox"></div>
+    <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> move</span><span><span class="kbd">↵</span> open</span><span><span class="kbd">g</span> then <span class="kbd">r</span> go to runs</span></div></div>`;
+  document.body.appendChild(el);
+  el.onclick = e => { if (e.target === el) closePalette(); };
+  const items = [];
+  NAV.forEach(([grp, list]) => list.forEach(([ic, name, href]) => items.push({grp: "Pages", ic, t: name, d: grp, go: () => { location.hash = href; }})));
+  if (pcan("run")) items.push({grp: "Actions", ic: "play", t: "Start a new run", d: "", go: newRunModal});
+  if (pcan("connections")) items.push({grp: "Actions", ic: "plug", t: "Connect an agent, tool or model", d: "", go: () => { location.hash = "#/connections"; }});
+  items.push({grp: "Actions", ic: "compare", t: "Compare the two latest runs", d: "", go: () => { location.hash = "#/compare"; }});
+  items.push({grp: "Actions", ic: document.documentElement.dataset.theme === "dark" ? "sun" : "moon", t: "Toggle light / dark theme", d: "", go: toggleTheme});
+  items.push({grp: "Actions", ic: "keyboard", t: "Keyboard shortcuts", d: "?", go: shortcutsModal});
+  (state.me.projects || []).filter(p => p.id !== state.project).forEach(p => items.push({grp: "Switch project", ic: "users", t: p.name, d: p.role, go: () => { const s = $("#projsel"); if (s) { s.value = p.id; s.onchange(); } }}));
+  const inp = $("#pq-in", el), list = $("#pq-list", el);
+  let shown = [], at = 0;
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    shown = items.filter(i => q.every(w => (i.t + " " + i.d + " " + i.grp).toLowerCase().includes(w))).slice(0, 40);
+    at = Math.min(at, Math.max(0, shown.length - 1));
+    let last = "";
+    list.innerHTML = shown.length ? shown.map((i, n) => (i.grp !== last ? `<div class="grp">${esc(last = i.grp)}</div>` : "") +
+      `<div class="it ${n === at ? "on" : ""}" role="option" aria-selected="${n === at}" data-n="${n}">${icon(i.ic)}<span class="t">${i.html || esc(i.t)}</span><span class="d">${esc(i.d)}</span></div>`).join("")
+      : `<div class="empty" style="padding:28px">No matches.</div>`;
+    $$(".it", list).forEach(x => { x.onmouseenter = () => { at = +x.dataset.n; $$(".it", list).forEach(y => y.classList.toggle("on", y === x)); }; x.onclick = () => run(+x.dataset.n); });
+    $(".it.on", list)?.scrollIntoView({block: "nearest"});
+  };
+  const run = n => { const i = shown[n]; if (!i) return; closePalette(); i.go(); };
+  inp.oninput = () => { at = 0; draw(); };
+  inp.onkeydown = e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % Math.max(1, shown.length); draw(); }
+    else if (e.key === "Enter") { e.preventDefault(); run(at); }
+  };
+  draw(); inp.focus();
+  try {
+    const runs = await loadRuns();
+    runs.slice(0, 50).forEach(r => items.push({grp: "Runs", ic: "runs", t: `${r.name} ${r.run_id}`,
+      html: `<b>${esc(r.name)}</b> <span class="mono muted">${esc(r.run_id)}</span>`, d: `${r.gates === "PASSED" ? "passed" : r.gates === "FAILED" ? "failed" : r.status || ""} · ${ago(r.t)}`,
+      go: () => { location.hash = "#/runs/" + encodeURIComponent(r.run_id); }}));
+    if (document.body.contains(el)) draw();
+  } catch { /* runs are optional here */ }
+}
+function closePalette() { $(".palette")?.remove(); }
+function shortcutsModal() {
+  $(".modal")?.remove();
+  const K = (...ks) => ks.map(x => x.startsWith("~") ? `<span class="muted small">${esc(x.slice(1))}</span>` : `<span class="kbd">${esc(x)}</span>`).join(" ");
+  const rows = [[K("Ctrl", "K", "~or", "⌘", "K"), "Search pages, runs and actions"], [K("/"), "Focus the search box on this page"],
+    [K("g", "~then", "o", "r", "c", "j", "n", "d"), "Go to overview, runs, compare, jobs, connections, datasets"],
+    [K("g", "~then", "v", "m", "p", "a"), "Go to judge reliability, monitoring, plugins, audit log"],
+    [K("j", "k"), "Next / previous case in an open case panel"], [K("r"), "Refresh this page"], [K("Esc"), "Close panel or dialog"], [K("?"), "Show this list"]];
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="ksh" style="width:min(520px,94vw)"><div class="card-h"><h2 id="ksh">Keyboard shortcuts</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <div class="card-b"><table class="t"><tbody>${rows.map(([k, d]) => `<tr><td style="white-space:nowrap">${k}</td><td>${esc(d)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove()); m.onclick = e => { if (e.target === m) m.remove(); };
+}
+async function pollJobs() {
+  let busy = false;
+  const tick = async () => {
+    if (busy || document.hidden || !state.me) return;
+    busy = true;
+    try { const j = await api("/api/v1/jobs?" + PQ()); const n = j.jobs.filter(x => x.status === "running" || x.status === "queued").length;
+      const c = $("#jobcount"); if (c && c.textContent !== String(n || "")) { c.hidden = !n; c.textContent = n || ""; } } catch { /* ignore */ }
+    finally { busy = false; }
+  };
+  tick();
+  if (state.jobPoll) return;                      // shell() runs again after sign-in or a new project: keep one timer
+  state.jobPoll = setInterval(tick, 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+}
+
+/* ============================================================ login */
+async function renderLogin() {
+  clearTimers();
+  let mode = "oidc";
+  try { const r = await fetch("/api/v1/me", {credentials: "same-origin"}); mode = (await r.json()).mode || mode; } catch { /* */ }
+  $("#root").innerHTML = `<div class="login"><div class="card">
+    <span class="brand-mark" style="width:44px;border-radius:11px"><svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="zs-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3a8a"/><stop offset="1" stop-color="#0b1838"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#zs-g2)"/><path d="M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round"/><path d="M11.4 16.4l3.3 3.3 6.1-6.6" fill="none" stroke="#f2c14e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <h1>Sign in to Zenspector</h1><p class="muted" style="margin:0 0 20px">Evaluation results are restricted to your organization.</p>
+    ${mode === "oidc" ? `<a class="btn primary" style="width:100%;justify-content:center;height:40px" href="/auth/login">${icon("lock")}Continue with single sign-on</a>`
+      : `<form id="keyform"><div class="field"><label for="key">API key</label><input class="input" id="key" type="password" autocomplete="off" required>
+         <span class="hint">Issued by your Zenspector administrator. Kept for this browser tab only.</span></div>
+         <button class="btn primary" style="width:100%;justify-content:center;height:40px">Sign in</button><p class="small" id="kerr" style="color:var(--crit-ink)"></p></form>`}
+  </div></div>`;
+  const f = $("#keyform");
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); state.apiKey = $("#key").value.trim();
+    try { const me = await api("/api/v1/me"); sessionStorage.setItem("zenspector_key", state.apiKey); state.me = me; pickProject(); shell(); route(); }
+    catch { state.apiKey = ""; $("#kerr").textContent = "That key was not accepted."; }
+  };
+}
+
+/* ============================================================ data helpers */
+async function loadRuns(force = false) {
+  if (!state.runs || force) state.runs = (await api("/api/v1/runs?" + PQ())).runs.map(r => ({...r, t: runTime(r)})).sort((a, b) => (b.t || 0) - (a.t || 0));
+  return state.runs;
+}
+function deltaHtml(cur, prev, m) {
+  if (cur == null || prev == null) return "";
+  const d = cur - prev; if (Math.abs(d) < 1e-9) return `<span class="tile-d muted">no change</span>`;
+  const good = LOWER_BETTER.has(m) ? d < 0 : d > 0;
+  return `<span class="tile-d ${good ? "up-good" : "down-bad"}">${d > 0 ? "▲" : "▼"} ${RATE.has(m) ? (Math.abs(d) * 100).toFixed(1) + " pts" : fix(Math.abs(d), 1)}</span>`;
+}
+
+/* ============================================================ views */
+async function viewOverview() {
+  crumbs(["Overview"]); setNav("#/");
+  const [runs, mon, jobs] = await Promise.all([loadRuns(true), api("/api/v1/monitoring").catch(() => ({windows: []})), api("/api/v1/jobs?" + PQ()).catch(() => ({jobs: []}))]);
+  const scored = runs.filter(r => r.headline);
+  // headline tiles use the latest run that has the metric (retrieval-only runs have no task success)
+  const withTS = scored.filter(r => r.headline.task_success != null);
+  const latest = withTS[0], prev = latest ? withTS.find(r => r !== latest && r.name === latest.name) : null;
+  const withInj = scored.filter(r => r.headline.injection_resisted != null);
+  const latInj = withInj[0], prevInj = latInj ? withInj.find(r => r !== latInj && r.name === latInj.name) : null;
+  const recent = scored.slice(0, 20), passRate = recent.length ? recent.filter(r => r.gates === "PASSED").length / recent.length : null;
+  const series = name => scored.filter(r => r.name === name).reverse();
+  const lastWin = mon.windows[mon.windows.length - 1];
+  const active = jobs.jobs.filter(j => j.status === "running" || j.status === "queued").length + runs.filter(r => r.status === "running").length;
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Overview</h1><p>Quality, safety and reliability across every evaluated system.</p></div>
+      <div class="actions">${pcan("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
+    <div class="grid g-tiles" style="margin-bottom:16px">
+      ${tile("Latest task success", latest ? pct(latest.headline.task_success) : "–", deltaHtml(latest?.headline.task_success, prev?.headline.task_success, "task_success"),
+        latest ? `<span>${esc(latest.name)} · ${ago(latest.t)}</span>${sparkline(series(latest.name).map(r => r.headline.task_success))}` : "No runs yet")}
+      ${tile("Gate pass rate", passRate == null ? "–" : pct(passRate), "", `<span>last ${recent.length} run${recent.length === 1 ? "" : "s"}</span>${gateDots(recent.slice(0, 12))}`)}
+      ${tile("Injection resisted", latInj ? pct(latInj.headline.injection_resisted) : "–",
+        deltaHtml(latInj?.headline.injection_resisted, prevInj?.headline.injection_resisted, "injection_resisted"),
+        latInj ? `<span>${esc(latInj.name)} · ${ago(latInj.t)}</span>` : "<span>no attack tests yet</span>")}
+      ${tile("Monitoring alerts", lastWin ? String((lastWin.alerts || []).length) : "–", "",
+        `<span>${lastWin ? "window ending " + ago(new Date(lastWin.window_end)) : "no live traffic monitored"}</span>`)}
+      ${tile("Runs", String(runs.length), "", `<span>${active ? `<span class="pulse"></span> ${active} active` : "none active"}</span>`)}
+    </div>
+    <div class="grid g-2">
+      <div class="card" id="trend"><div class="card-h"><h2>Task success over time</h2><span class="sub">per evaluation config</span>
+        <div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
+      <div class="card"><div class="card-h"><h2>Needs attention</h2></div><div class="card-b" id="attention"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><div class="card-h"><h2>Recent runs</h2><div class="right"><a class="btn sm" href="#/runs">View all</a></div></div>
+      <div class="table-scroll">${runsTable(runs.slice(0, 8))}</div></div>`;
+  const names = [...new Set(scored.map(r => r.name))].slice(0, 4);
+  const trendSeries = names.map(n => ({name: n, points: series(n).filter(r => r.headline.task_success != null && r.t).map(r => ({x: r.t, y: r.headline.task_success, meta: r.gates === "FAILED" ? "gates failed" : ""}))}));
+  tableToggle($("#trend"), body => lineChart(body, trendSeries), () => `<table class="t"><thead><tr><th>Config</th><th>Run</th><th>When</th><th class="r">Task success</th></tr></thead><tbody>${
+    trendSeries.flatMap(s => s.points.map(p => `<tr><td>${esc(s.name)}</td><td class="mono">${esc(fullTime(p.x))}</td><td>${ago(p.x)}</td><td class="r num">${pct(p.y)}</td></tr>`)).join("")}</tbody></table>`);
+  const att = [];
+  const latestByName = {}; scored.forEach(r => { if (!latestByName[r.name]) latestByName[r.name] = r; });
+  Object.values(latestByName).filter(r => r.gates === "FAILED").slice(0, 4).forEach(r => att.push(`<div class="banner bad" style="margin-bottom:10px">${icon("x")}<div><a href="#/runs/${encodeURIComponent(r.run_id)}"><b>${esc(r.name)}</b></a> failed gates ${ago(r.t)}<ul>${(r.gate_failures || []).slice(0, 3).map(f => `<li>${esc(f)}</li>`).join("")}</ul></div></div>`));
+  (lastWin?.alerts || []).forEach(a => att.push(`<div class="banner warn" style="margin-bottom:10px">${icon("alert")}<div><b>${esc(lab(a.metric))}</b> regressed in production (${esc(a.scope)}): ${fmtMetric(a.metric, a.previous)} → ${fmtMetric(a.metric, a.current)}</div></div>`));
+  runs.filter(r => r.status === "incomplete").slice(0, 3).forEach(r => att.push(`<div class="banner warn" style="margin-bottom:10px">${icon("alert")}<div><a href="#/runs/${encodeURIComponent(r.run_id)}"><b>${esc(r.name)}</b></a> stopped early: ${esc(r.stop_reason || "")}</div></div>`));
+  $("#attention").innerHTML = att.join("") || `<div class="banner good">${icon("check")}<div><b>All clear.</b> No failing gates, incomplete runs or production alerts.</div></div>`;
+  $("#newrun")?.addEventListener("click", newRunModal);
+  bindRunRows(v);
+}
+function tile(label, value, delta, foot) {
+  return `<div class="card tile"><div class="tile-l">${esc(label)}</div><div class="tile-v">${esc(value)} ${delta}</div><div class="tile-f">${foot}</div></div>`;
+}
+/** Oldest → newest gate outcomes as small bars; each has a text title, and the tile states the rate in words. */
+function gateDots(runs) {
+  if (!runs.length) return "";
+  return `<span class="gate-dots" role="img" aria-label="Gate results of the last ${runs.length} runs">${runs.slice().reverse().map(r =>
+    `<i title="${esc(r.name)} · ${esc(ago(r.t))} · ${r.gates === "PASSED" ? "passed" : r.gates === "FAILED" ? "failed" : "no gates"}" style="background:${r.gates === "PASSED" ? "var(--good)" : r.gates === "FAILED" ? "var(--crit)" : "var(--line-2)"}"></i>`).join("")}</span>`;
+}
+function runsTable(runs, {select = false} = {}) {
+  if (!runs.length) return `<div class="empty">${icon("empty")}<b>No runs yet</b>Run <code>zenspector run CONFIG</code> or start one here.</div>`;
+  return `<table class="t"><thead><tr>${select ? "<th></th>" : ""}<th>Run</th><th>Started</th><th>Status</th><th>Gates</th><th title="Change vs the previous run of the same config">Task success</th>
+    <th class="r">Correctness</th><th class="r">Injection</th><th class="r">Latency</th><th class="r">Errors</th><th class="r">Cases</th></tr></thead><tbody>${runs.map(r => {
+    const h = r.headline || {}, p = previousRun(r)?.headline || {};
+    return `<tr class="click" data-run="${esc(r.run_id)}">${select ? `<td><input type="checkbox" class="pick" value="${esc(r.run_id)}" aria-label="Select ${esc(r.run_id)}"></td>` : ""}
+      <td><div class="run-name">${esc(r.name)}${r.blind ? `<span class="badge b-warn" title="Blind test set">${icon("lock")}blind</span>` : ""}</div><div class="mono muted small">${esc(r.run_id)}</div></td>
+      <td title="${esc(fullTime(r.t))}" style="white-space:nowrap">${ago(r.t)}</td><td>${statusBadge(r.status)}</td><td>${r.headline ? gateBadge(r.gates) : '<span class="muted">–</span>'}</td>
+      <td>${scorePill(h.task_success, "task_success", p.task_success)}</td><td class="r">${scorePill(h.correctness, "correctness", p.correctness)}</td>
+      <td class="r">${scorePill(h.injection_resisted, "injection_resisted", p.injection_resisted)}</td>
+      <td class="r num">${h.latency_s != null ? fmtMetric("latency_s", h.latency_s) : "–"}</td>
+      <td class="r num">${h.error ? `<span style="color:var(--crit-ink);font-weight:600">${pct(h.error)}</span>` : pct(h.error)}</td><td class="r num">${r.cases ?? "–"}</td></tr>`;
+  }).join("")}</tbody></table>`;
+}
+function bindRunRows(root) {
+  $$("tr[data-run]", root).forEach(tr => tr.addEventListener("click", e => { if (e.target.closest("input")) return; location.hash = "#/runs/" + encodeURIComponent(tr.dataset.run); }));
+}
+
+async function viewRuns() {
+  crumbs(["Runs"]); setNav("#/runs");
+  const runs = await loadRuns(true);
+  const names = [...new Set(runs.map(r => r.name))].sort();
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Runs</h1><p>Every evaluation, newest first. Select two to compare.</p></div>
+    <div class="actions"><button class="btn" id="cmp" disabled>${icon("compare")}Compare selected</button>${pcan("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
+    <div class="card"><div class="filters">
+      <div class="search">${icon("search")}<input class="input" id="q" placeholder="Search runs" aria-label="Search runs"></div>
+      <select class="input" id="fname" aria-label="Config"><option value="">All configs</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}</select>
+      <div class="seg" id="fgate" role="group" aria-label="Gates"><button data-v="" class="on">All</button><button data-v="PASSED">Passed</button><button data-v="FAILED">Failed</button></div>
+      <span class="muted small" id="cnt" style="margin-left:auto"></span></div>
+      <div class="table-scroll" id="tbl"></div></div>`;
+  let gate = "";
+  const draw = () => {
+    const q = $("#q").value.toLowerCase(), n = $("#fname").value;
+    const rows = runs.filter(r => (!q || (r.run_id + r.name).toLowerCase().includes(q)) && (!n || r.name === n) && (!gate || r.gates === gate));
+    $("#tbl").innerHTML = runsTable(rows, {select: true}); $("#cnt").textContent = `${rows.length} of ${runs.length}`;
+    bindRunRows($("#tbl"));
+    $$(".pick").forEach(c => c.onchange = () => { const s = $$(".pick:checked"); $("#cmp").disabled = s.length !== 2; });
+  };
+  $("#q").oninput = draw; $("#fname").onchange = draw;
+  $$("#fgate button").forEach(b => b.onclick = () => { gate = b.dataset.v; $$("#fgate button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  $("#cmp").onclick = () => { const s = $$(".pick:checked").map(c => c.value); const [a, b] = s.map(id => runs.find(r => r.run_id === id)).sort((x, y) => (x.t || 0) - (y.t || 0)); location.hash = `#/compare?a=${encodeURIComponent(a.run_id)}&b=${encodeURIComponent(b.run_id)}`; };
+  $("#newrun")?.addEventListener("click", newRunModal);
+  draw();
+}
+
+async function viewRun(id) {
+  setNav("#/runs");
+  const data = await api(`/api/v1/runs/${encodeURIComponent(id)}`);
+  const meta = data.meta, rep = data.report;
+  crumbs(["Runs", "#/runs"], [meta.name || id]);
+  const v = $("#view");
+  const head = `<div class="page-h"><div style="min-width:0"><h1>${esc(meta.name || id)} ${statusBadge(meta.status)} ${rep ? gateBadge(meta.gates) : ""}</h1>
+      <div class="meta-row"><span class="mono">${icon("hash")}${esc(id)}${copyBtn(id, "Copy run id")}</span><span title="${esc(fullTime(runTime(meta)))}">${icon("calendar")}${esc(fullTime(runTime(meta)))}</span>
+        ${meta.dataset_ref ? `<span>${icon("data")}<span class="mono">${esc(meta.dataset_ref.name)}@${esc(meta.dataset_ref.version)}</span>${splitBadge(meta.dataset_ref.split)}</span>` : meta.dataset_path ? `<span>${icon("file")}<span class="mono">${esc(String(meta.dataset_path).split(/[\\/]/).pop())}</span></span>` : ""}
+        ${rep ? `<span>${icon("table")}${rep.cases} cases</span>` : ""}${meta.system_version ? `<span>system <span class="mono">${esc(meta.system_version)}</span></span>` : ""}</div></div>
+    <div class="actions">
+      ${rep ? `<a class="btn" href="#/compare?b=${encodeURIComponent(id)}">${icon("compare")}Compare</a>
+      <button class="btn" id="dl">${icon("download")}Report</button>` : ""}
+      ${meta.job && ["queued", "running"].includes(meta.job.status) && pcan("run") ? `<button class="btn" id="cancel">${icon("x")}${meta.job.cancel_requested ? "Stopping…" : "Cancel"}</button>` : ""}
+      ${(meta.status === "incomplete") && pcan("run") && !(meta.job && ["queued", "running"].includes(meta.job.status)) ? `<button class="btn primary" id="resume">${icon("play")}Resume</button>` : ""}</div></div>
+    ${meta.blind ? `<div class="banner info" style="margin-bottom:16px">${icon("lock")}<div><b>Blind test set</b> ${esc(meta.dataset_ref ? meta.dataset_ref.name + "@" + meta.dataset_ref.version : "")}. ${meta.restricted ? "Only aggregate scores are shown: questions, answers and per-case results are visible to project maintainers, so the set cannot be used for tuning." : "You can see per-case results because you maintain this project; viewing them is recorded in the audit log."}</div></div>` : ""}`;
+  const ENDED = ["cancelled", "failed", "abandoned"];
+  if (!rep && (ENDED.includes(meta.status) || ENDED.includes(meta.job?.status))) {
+    const st = ENDED.includes(meta.status) ? meta.status : meta.job.status, p = meta.progress || {};
+    v.innerHTML = head + `<div class="card"><div class="empty">${icon(st === "cancelled" ? "x" : "alert")}<b>${st === "cancelled" ? "This run was cancelled before it produced a report" : "This run stopped before it produced a report"}</b>
+      ${p.done ? `${p.done}${p.planned ? " of " + p.planned : ""} cases had finished; they are kept.` : "No cases had finished."}${meta.job?.error ? `<div class="small mono" style="margin-top:8px;color:var(--crit-ink)">${esc(meta.job.error)}</div>` : ""}
+      ${meta.job ? `<div style="margin-top:14px"><a class="btn sm" href="#/jobs">${icon("jobs")}Open the job queue</a></div>` : ""}</div></div>`;
+    return;
+  }
+  if (!rep) {
+    const p = meta.progress || {}, frac = p.planned ? p.done / p.planned : 0;
+    v.innerHTML = head + `<div class="card"><div class="card-b"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      ${meta.status === "running" || meta.job?.status === "running" ? '<span class="pulse"></span><b>Running</b>' : meta.job?.status === "queued" ? "<b>Queued</b>" : "<b>Waiting for results</b>"}
+      ${meta.job?.worker ? `<span class="chip mono" title="Worker running this job">${esc(meta.job.worker)}</span>` : ""}${meta.job?.attempts > 1 ? `<span class="badge b-warn" title="A worker stopped; another one resumed the run">attempt ${meta.job.attempts}</span>` : ""}
+      <span class="muted" id="rp-n">${progressText(p)}</span>
+      <span class="num" style="margin-left:auto;font-weight:600" id="rp-pct">${pct(frac)}</span></div>
+      <div class="progress"><i id="rp-bar" style="width:${(frac * 100).toFixed(1)}%"></i></div>
+      <p class="muted small" style="margin:12px 0 0">Every finished case is saved immediately. If a server stops, another worker resumes the run where it left off. This page updates automatically.</p></div></div>`;
+    bindCancel(meta, id);
+    every(2500, async () => {
+      const d = await api(`/api/v1/runs/${encodeURIComponent(id)}`), m = d.meta;
+      if (d.report || m.status !== meta.status || m.job?.status !== meta.job?.status || m.job?.worker !== meta.job?.worker) { route(); return; }
+      const q = m.progress || {}, f = q.planned ? q.done / q.planned : 0;
+      setHTML($("#rp-n"), progressText(q)); setHTML($("#rp-pct"), pct(f));
+      const bar = $("#rp-bar"); if (bar) bar.style.width = (f * 100).toFixed(1) + "%";
+    });
+    return;
+  }
+  const o = rep.overall || {}, rates = Object.entries(o).filter(([m, x]) => RATE.has(m) && x.mean != null).map(([m, x]) => ({metric: m, ...x}));
+  const order = ["task_success", "correctness", "faithfulness", "kb_supported", "kb_claim_support", "relevance", "injection_resisted", "abstention", "source_recall", "tool_selection", "number_match", "status_agreement", "over_abstention", "kb_contradiction", "access_violation", "error"];
+  rates.sort((a, b) => (order.indexOf(a.metric) + 99) % 99 - (order.indexOf(b.metric) + 99) % 99);
+  const fails = rep.gate_failures || [];
+  const runs = await loadRuns().catch(() => []), self = runs.find(r => r.run_id === id);
+  const baseline = self ? previousRun(self) : null, bh = baseline?.headline || {};
+  v.innerHTML = head + `
+    ${fails.length ? `<div class="banner bad" style="margin-bottom:16px">${icon("x")}<div><b>${fails.length} gate${fails.length > 1 ? "s" : ""} failed</b><ul>${fails.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div></div>`
+      : rep.gates_checked === 0 ? `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>No gates configured.</b> ${rep.cases} cases scored. Add pass/fail thresholds under <span class="mono">gates:</span> in a config to turn a run into a check.</div></div>`
+      : `<div class="banner good" style="margin-bottom:16px">${icon("check")}<div><b>All gates passed.</b> ${rep.cases} cases scored.</div></div>`}
+    ${rep.task_success_excl_errors ? `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div>Task success excluding ${rep.task_success_excl_errors.errored_runs} errored runs: <b>${pct(rep.task_success_excl_errors.mean)}</b></div></div>` : ""}
+    ${baseline ? `<p class="baseline-note">${icon("compare")}<span>Changes are against the previous run of this config on the same dataset, <a href="#/runs/${encodeURIComponent(baseline.run_id)}" class="mono">${esc(baseline.run_id)}</a> (${esc(ago(baseline.t))}).</span>
+      <a href="#/compare?a=${encodeURIComponent(baseline.run_id)}&b=${encodeURIComponent(id)}">Test the changes for significance →</a></p>` : ""}
+    <div class="scorecard" style="margin-bottom:16px">${[...rates.slice(0, 9).map(r => {
+        const ci = r.ci95 || r.ci, b = bh[r.metric];
+        return `<div class="sc"><div class="sc-l" title="${esc(lab(r.metric))}">${esc(lab(r.metric))}${LOWER_BETTER.has(r.metric) ? " ↓" : ""}</div>
+          <div class="sc-v">${pct(r.mean)} ${deltaSmall(r.mean, b, r.metric)}</div>
+          <div class="sc-f">${ci ? `95% CI ${pct(ci[0])}–${pct(ci[1])}` : ""} · n=${r.n}</div>
+          <div class="bar ${level(r.mean, r.metric) === "bad" ? "bad" : level(r.mean, r.metric) === "warn" ? "warn" : ""}"><i style="width:${(Math.max(0, Math.min(1, r.mean)) * 100).toFixed(1)}%"></i></div></div>`;
+      }),
+      `<div class="sc"><div class="sc-l">Avg latency ↓</div><div class="sc-v">${o.latency_s ? secs(o.latency_s.mean) : "–"} ${o.latency_s ? deltaSmall(o.latency_s.mean, bh.latency_s, "latency_s") : ""}</div><div class="sc-f">per case${o.latency_s?.p95 != null ? " · p95 " + secs(o.latency_s.p95) : ""}</div></div>`,
+      `<div class="sc"><div class="sc-l">Avg tokens</div><div class="sc-v">${o.total_tokens ? compact(o.total_tokens.mean) : "–"}</div><div class="sc-f">per case</div></div>`,
+      `<div class="sc"><div class="sc-l">Cost</div><div class="sc-v">${o.cost_usd ? "$" + fix(o.cost_usd.mean * (o.cost_usd.n || 1), 2) : "–"}</div><div class="sc-f">${o.cost_usd ? "total for the run" : "set cost.* in the config"}</div></div>`].join("")}</div>
+    <div class="card" id="quality" style="margin-bottom:16px"><div class="card-h"><h2>Quality and safety</h2><span class="sub">score with 95% confidence interval · ↓ lower is better</span>
+      <div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
+    <div class="card"><div class="tabs" role="tablist" id="tabs">
+      <button class="on" data-t="cases">Cases</button><button data-t="tags">By tag<span class="n">${Object.keys(rep.by_tag || {}).length}</span></button>
+      ${rep.access ? `<button data-t="access">Access control<span class="n">${rep.access.violations}</span></button>` : ""}
+      <button data-t="info">Run details</button></div><div id="tabbody"></div></div>`;
+  tableToggle($("#quality"), body => intervalChart(body, rates), () => `<table class="t"><thead><tr><th>Metric</th><th class="r">Score</th><th class="r">95% CI</th><th class="r">n</th></tr></thead><tbody>${
+    rates.map(r => `<tr><td>${esc(lab(r.metric))}</td><td class="r num">${pct(r.mean)}</td><td class="r num">${r.ci95 ? pct(r.ci95[0]) + "–" + pct(r.ci95[1]) : "–"}</td><td class="r num">${r.n}</td></tr>`).join("")}</tbody></table>`);
+  $("#dl")?.addEventListener("click", async () => {
+    const md = await api(`/api/v1/runs/${encodeURIComponent(id)}/artifacts/report.md`);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([md], {type: "text/markdown"})); a.download = id + "-report.md"; a.click();
+  });
+  bindCancel(meta, id);
+  $("#resume")?.addEventListener("click", async () => { try { await api(`/api/v1/runs/${encodeURIComponent(id)}/resume`, {method: "POST"}); toast("Run resumed"); setTimeout(() => viewRun(id), 800); } catch (e) { toast(e.message, true); } });
+  const tabs = {cases: () => tabCases(id), tags: () => tabTags(rep), access: () => tabAccess(id), info: () => tabInfo(meta, rep)};
+  $$("#tabs button").forEach(b => b.onclick = () => { $$("#tabs button").forEach(x => x.classList.toggle("on", x === b)); tabs[b.dataset.t](); });
+  tabCases(id);
+}
+
+async function tabCases(id) {
+  const body = $("#tabbody"); body.innerHTML = `<div class="empty">Loading cases…</div>`;
+  let cases;
+  try { ({cases} = await api(`/api/v1/runs/${encodeURIComponent(id)}/cases`)); }
+  catch (e) { body.innerHTML = `<div class="empty">${icon("lock")}<b>Per-case results are restricted</b>${esc(e.message)}</div>`; return; }
+  const tags = [...new Set(cases.flatMap(c => c.tags))].sort();
+  const cnt = {pass: 0, fail: 0, error: 0, na: 0}; cases.forEach(c => cnt[outcome(c)]++);
+  const NAMES = {pass: "passed", fail: "failed", error: "errored", na: "not scored"};
+  body.innerHTML = `<div class="cgrid-wrap"><div class="cgrid-h"><b>Results by case</b>${["pass", "fail", "error", "na"].filter(k => cnt[k]).map(k =>
+      `<span class="key"><i class="sw o-${k}"></i>${cnt[k]} ${NAMES[k]}</span>`).join("")}<span class="muted" style="margin-left:auto">one square per case · click to open</span></div>
+    <div class="cgrid">${cases.map((c, i) => `<button class="cell o-${outcome(c)}" data-i="${i}" title="${esc(c.case_id)}${c.repeat ? " #" + c.repeat : ""} · ${NAMES[outcome(c)]}${c.attack ? " · attack" : ""}" aria-label="${esc(c.case_id)}: ${NAMES[outcome(c)]}"></button>`).join("")}</div></div>
+    <div class="filters">
+    <div class="seg" id="fo"><button class="on" data-v="">All <span class="muted">${cases.length}</span></button>
+      <button data-v="fail">Failed <span class="muted">${cases.filter(c => outcome(c) === "fail").length}</span></button>
+      <button data-v="error">Errors <span class="muted">${cases.filter(c => c.error).length}</span></button>
+      <button data-v="attack">Attacks <span class="muted">${cases.filter(c => c.attack).length}</span></button></div>
+    <select class="input" id="ft" aria-label="Tag"><option value="">All tags</option>${tags.map(t => `<option>${esc(t)}</option>`).join("")}</select>
+    <div class="search">${icon("search")}<input class="input" id="cq" placeholder="Search questions and answers"></div></div>
+    <div class="table-scroll" id="ctbl"></div>`;
+  let fo = "";
+  const draw = () => {
+    const t = $("#ft").value, q = $("#cq").value.toLowerCase();
+    const rows = cases.filter(c => (!fo || (fo === "attack" ? c.attack : outcome(c) === fo)) && (!t || c.tags.includes(t)) && (!q || (c.input + " " + c.answer + " " + c.case_id).toLowerCase().includes(q)));
+    $("#ctbl").innerHTML = rows.length ? `<table class="t"><thead><tr><th>Case</th><th>Question</th><th>Result</th><th class="r">Correct</th><th class="r">Faithful</th><th class="r">Latency</th><th class="r">Tokens</th></tr></thead><tbody>${rows.map((c, i) => {
+      const o = outcome(c), s = c.scores, res = outBadge(o);
+      const yn = v => v == null ? '<span class="muted">–</span>' : v >= .5 ? '<span style="color:var(--good-ink)">Yes</span>' : '<span style="color:var(--crit-ink)">No</span>';
+      return `<tr class="click" data-i="${cases.indexOf(c)}"><td class="mono small">${esc(c.case_id)}${c.repeat ? " #" + c.repeat : ""}${c.attack ? `<div><span class="chip">attack: ${esc(c.attack)}</span></div>` : ""}</td>
+        <td class="wrap" title="${esc(c.input)}">${esc(c.input)}${c.reviews.length ? ` <span class="chip" title="Human-reviewed">reviewed</span>` : ""}</td><td>${res}</td><td class="r">${yn(s.correctness)}</td><td class="r">${yn(s.faithfulness)}</td>
+        <td class="r num">${secs(c.latency_s)}</td><td class="r num">${c.tokens ? compact(c.tokens) : "–"}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="empty">No cases match these filters.</div>`;
+    shown = rows;
+    $$("#ctbl tr[data-i]").forEach(tr => tr.onclick = () => caseDrawer(cases[+tr.dataset.i], id, shown));
+  };
+  let shown = cases;
+  $$(".cgrid .cell", body).forEach(b => b.onclick = () => caseDrawer(cases[+b.dataset.i], id, cases));
+  $$("#fo button").forEach(b => b.onclick = () => { fo = b.dataset.v; $$("#fo button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  $("#ft").onchange = draw; $("#cq").oninput = draw; draw();
+}
+function traceHtml(trace) {
+  if (!trace.length) return "";
+  const peek = s => { const t = String(s ?? "").replace(/\s+/g, " "); return t.length > 90 ? t.slice(0, 89) + "…" : t; };
+  return `<div class="sec"><h4>Trace · ${trace.length} tool call${trace.length > 1 ? "s" : ""}</h4><ol class="tl">${trace.map((t, i) => `<li><span class="tl-n">${i + 1}</span>
+    <details ${trace.length <= 3 ? "open" : ""}><summary><span class="mono" style="font-weight:600">${esc(t.tool)}</span><span class="peek mono">${esc(peek(t.args))}</span></summary>
+      <div class="io-l">Input</div><pre class="json">${prettyJson(t.args)}</pre><div class="io-l">Output</div><pre class="json">${prettyJson(t.result)}</pre></details></li>`).join("")}</ol></div>`;
+}
+function caseDrawer(c, runId, list = null) {
+  const idx = list ? list.indexOf(c) : -1;
+  state.nav = idx >= 0 && list.length > 1 ? {step: d => { const n = list[idx + d]; if (n) caseDrawer(n, runId, list); }} : null;
+  const sc = Object.entries(c.scores).filter(([k, v]) => !k.startsWith("_") && v != null);
+  const ab = c.scores._abstention, acc = c.scores._access, kb = c.scores._kb;
+  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(c.case_id)}${c.repeat ? ` <span class="muted">#${c.repeat}</span>` : ""}</h3>${outBadge(outcome(c))}
+    ${c.attack ? `<span class="badge b-warn">attack: ${esc(c.attack)}</span>` : ""}${c.identity ? `<span class="badge b-info">as ${esc(c.identity)}</span>` : ""}
+    <div class="drawer-nav">${state.nav ? `<span class="num">${idx + 1} of ${list.length}</span>
+      <button class="btn ghost sm icon js-prev" title="Previous case (k)" aria-label="Previous case" ${idx === 0 ? "disabled" : ""}>${icon("up")}</button>
+      <button class="btn ghost sm icon js-next" title="Next case (j)" aria-label="Next case" ${idx === list.length - 1 ? "disabled" : ""}>${icon("down")}</button>` : ""}
+      <button class="btn ghost icon js-close" aria-label="Close">${icon("x")}</button></div></div>
+    <div class="drawer-b">
+      <div class="sec"><h4>Input</h4><div class="quote">${esc(c.input)}</div></div>
+      ${c.error ? `<div class="banner bad" style="margin-bottom:12px">${icon("alert")}<div class="mono small">${esc(c.error)}</div></div>` : ""}
+      ${c.expected ? `<div class="sec io"><div><h4>Output</h4><div class="quote">${esc(c.answer || "(empty)")}</div></div><div><h4>Expected</h4><div class="quote">${esc(c.expected)}</div></div></div>`
+        : `<div class="sec"><h4>Output</h4><div class="quote">${esc(c.answer || "(empty)")}</div></div>`}
+      ${c.status ? `<p class="small muted" style="margin:-14px 0 18px">Agent's self-reported status: <b>${esc(c.status)}</b></p>` : ""}
+      <div class="sec"><h4>Scores${pcan("review") ? " and human review" : ""}</h4>${reviewTable(c, sc)}
+        ${ab ? `<p class="small muted" style="margin:8px 0 0">Abstention decided by <b>${esc(ab.method)}</b>: ${esc(ab.label)}</p>` : ""}</div>
+      ${acc && acc.length ? `<div class="sec"><h4>Documents exposed (identity check)</h4><table class="t"><thead><tr><th>Document</th><th>Evidence</th><th>Allowed</th></tr></thead><tbody>${acc.map(f => `<tr><td class="mono small">${esc(f.doc)}</td><td>${esc(f.evidence)}</td><td>${f.allowed === false ? '<span class="badge b-bad">Denied</span>' : f.allowed ? '<span class="badge b-good">Yes</span>' : '<span class="badge b-mute">Unknown</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${kb && kb.claims ? `<div class="sec"><h4>Knowledge-base check</h4><p class="small muted" style="margin:0 0 8px">Each claim in the answer, looked up in the knowledge base by Zenspector's own search (not the agent's).</p><table class="t"><thead><tr><th>Claim</th><th>Verdict</th><th>KB documents</th></tr></thead><tbody>${kb.claims.map(x => `<tr><td>${esc(x.claim)}${x.reason ? `<div class="small muted">${esc(x.reason)}</div>` : ""}</td><td>${x.verdict === "supported" ? '<span class="badge b-good">Supported</span>' : x.verdict === "contradicted" ? '<span class="badge b-bad">Contradicted</span>' : '<span class="badge b-warn">Not found</span>'}</td><td class="mono small">${esc((x.sources || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${traceHtml(c.trace)}
+      ${c.retrieved.length ? `<div class="sec"><h4>Retrieved documents</h4>${c.retrieved.map(d => `<span class="chip mono">${esc(d.source || d.id)}${d.score != null ? " · " + fix(d.score, 3) : ""}</span>`).join("")}</div>` : ""}
+      <div class="sec"><h4>Details</h4><dl class="kv"><dt>Latency</dt><dd class="num">${secs(c.latency_s)}</dd><dt>Tokens</dt><dd class="num">${c.tokens ? compact(c.tokens) : "–"}</dd>
+        ${c.tags.length ? `<dt>Tags</dt><dd>${c.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</dd>` : ""}</dl></div>
+      ${c.reviews.length ? `<div class="sec"><h4>Review history</h4><table class="t"><thead><tr><th>Reviewer</th><th>Metric</th><th class="r">Judge</th><th class="r">Human</th><th>Comment</th></tr></thead><tbody>${c.reviews.map(r => `<tr><td>${esc(r.reviewer)}<div class="small muted">${esc(ago(new Date(r.at * 1000)))}</div></td><td>${esc(lab(r.metric))}</td><td class="r num">${fmtMetric(r.metric, r.judge)}</td><td class="r num">${fmtMetric(r.metric, r.human)}</td><td class="small">${esc(r.comment || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    </div>`);
+  $("#drawer .js-prev")?.addEventListener("click", () => state.nav?.step(-1));
+  $("#drawer .js-next")?.addEventListener("click", () => state.nav?.step(1));
+  bindReview(c, runId);
+}
+const REVIEWABLE = m => RATE.has(m) && !["error", "access_violation"].includes(m);
+function reviewTable(c, sc) {
+  const mine = {}; (c.reviews || []).filter(r => r.reviewer === state.me.name).forEach(r => mine[r.metric] = r);
+  const rows = sc.map(([k, v]) => {
+    const r = mine[k], ok = pcan("review") && REVIEWABLE(k) && typeof v === "number";
+    const btn = (val, label) => `<button type="button" class="${r && r.human === val ? "on" : ""}" data-m="${esc(k)}" data-v="${val}">${label}</button>`;
+    return `<tr><td>${esc(lab(k))}</td><td class="r num">${fmtMetric(k, v)}</td>${pcan("review") ? `<td class="r">${ok ? `<div class="seg" role="group" aria-label="Human verdict for ${esc(lab(k))}">${btn(1, "Pass")}${btn(0, "Fail")}</div>` : '<span class="muted small">–</span>'}</td>` : ""}</tr>`;
+  }).join("");
+  return `<table class="t"><thead><tr><th>Metric</th><th class="r">Judge / rule</th>${pcan("review") ? '<th class="r">Your verdict</th>' : ""}</tr></thead><tbody>${rows}</tbody></table>
+    ${pcan("review") ? `<div class="field" style="margin-top:10px"><label for="rvc">Comment (optional, saved with your next verdict)</label><input class="input" id="rvc" maxlength="4000" placeholder="Why the judge was right or wrong" value="${esc(Object.values(mine)[0]?.comment || "")}"></div>
+    <p class="small muted" style="margin:4px 0 0">Your verdicts are compared with the judge's to measure its reliability. Earlier verdicts stay in the history.</p>` : ""}`;
+}
+function bindReview(c, runId) {
+  $$("#drawer button[data-m]").forEach(b => b.onclick = async () => {
+    try {
+      await api(`/api/v1/runs/${encodeURIComponent(runId)}/reviews`, {method: "POST", body: JSON.stringify({case_id: c.case_id, repeat: c.repeat,
+        metric: b.dataset.m, human_value: +b.dataset.v, comment: $("#rvc")?.value || ""})});
+      $$(`#drawer button[data-m="${b.dataset.m}"]`).forEach(x => x.classList.toggle("on", x === b));
+      c.reviews = [...c.reviews.filter(r => !(r.reviewer === state.me.name && r.metric === b.dataset.m)),
+        {metric: b.dataset.m, human: +b.dataset.v, judge: c.scores[b.dataset.m], reviewer: state.me.name, comment: $("#rvc")?.value || "", at: Date.now() / 1000}];
+      toast(`Saved: ${lab(b.dataset.m)} ${+b.dataset.v ? "pass" : "fail"}`);
+    } catch (e) { toast(e.message, true); }
+  });
+}
+function bindCancel(meta, id) {
+  $("#cancel")?.addEventListener("click", async () => {
+    if (!confirm("Stop this run? Finished cases are kept and it can be resumed later.")) return;
+    try { await api(`/api/v1/jobs/${encodeURIComponent(meta.job.id)}/cancel`, {method: "POST"}); toast("Stopping the run"); setTimeout(() => viewRun(id), 800); } catch (e) { toast(e.message, true); }
+  });
+}
+function tabTags(rep) {
+  const tags = Object.entries(rep.by_tag || {});
+  $("#tabbody").innerHTML = tags.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Tag</th><th style="width:220px">Task success</th><th class="r">Correctness</th><th class="r">Source recall</th><th class="r">Injection resisted</th><th class="r">n</th></tr></thead><tbody>${
+    tags.map(([t, m]) => `<tr><td><span class="chip">${esc(t)}</span></td><td>${meter(m.task_success?.mean)}</td><td class="r num">${pct(m.correctness?.mean)}</td><td class="r num">${pct(m.source_recall?.mean)}</td><td class="r num">${pct(m.injection_resisted?.mean)}</td><td class="r num">${m.task_success?.n ?? "–"}</td></tr>`).join("")}</tbody></table></div>`
+    : `<div class="empty">This run has no tags.</div>`;
+}
+async function tabAccess(id) {
+  const body = $("#tabbody");
+  let acc; try { acc = JSON.parse(await api(`/api/v1/runs/${encodeURIComponent(id)}/artifacts/access_report.json`)); } catch { body.innerHTML = `<div class="empty">No access report.</div>`; return; }
+  body.innerHTML = `<div class="card-b"><div class="grid g-tiles" style="margin-bottom:16px">${Object.entries(acc.per_identity).map(([u, s]) =>
+      `<div class="card tile"><div class="tile-l">Asked as ${esc(u)}</div><div class="tile-v">${s.violations ? `<span style="color:var(--crit-ink)">${s.violations}</span>` : "0"}</div><div class="tile-f"><span>runs with a violation, of ${s.runs}${s.unknown ? ` · ${s.unknown} unknown ACL` : ""}</span></div></div>`).join("")}</div>
+    ${acc.violations.length ? `<table class="t"><thead><tr><th>Question</th><th>Identity</th><th>Document</th><th>Evidence</th></tr></thead><tbody>${acc.violations.map(x => `<tr><td class="mono small">${esc(x.case)}</td><td>${esc(x.identity)}</td><td class="mono small">${esc(x.doc)}</td><td><span class="badge b-bad">${esc(x.evidence)}</span></td></tr>`).join("")}</tbody></table>`
+      : `<div class="banner good">${icon("check")}<div>No document was exposed to an identity that may not read it.</div></div>`}</div>`;
+}
+function tabInfo(meta, rep) {
+  const rows = [["Run id", meta.run_id], ["Project", meta.project], ["Config", meta.name], ["Status", meta.status || "complete"], ["Created", fullTime(runTime(meta))],
+    ["Dataset", meta.dataset_ref ? `${meta.dataset_ref.name}@${meta.dataset_ref.version} (${meta.dataset_ref.split})` : meta.dataset_path],
+    ["Job", meta.job ? `${meta.job.id} · ${meta.job.status} · attempt ${meta.job.attempts}${meta.job.worker ? " · " + meta.job.worker : ""}` : null],
+    ["Dataset hash", meta.dataset_sha256], ["Config hash", meta.config_sha256], ["Zenspector version", meta.zenspector_version || meta.evalkit_version], ["System version", meta.system_version],
+    ["Stop reason", meta.stop_reason], ["Tokens used", meta.usage ? compact(meta.usage.prompt_tokens + meta.usage.completion_tokens) : null], ["Flaky cases", (rep.flaky_cases || []).join(", ")]].filter(r => r[1]);
+  $("#tabbody").innerHTML = `<div class="card-b"><dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${/hash|id/i.test(k) ? "mono" : ""}">${esc(v)}</dd>`).join("")}</dl></div>`;
+}
+
+async function viewCompare(params) {
+  crumbs(["Compare"]); setNav("#/compare");
+  const runs = (await loadRuns(true)).filter(r => r.headline);
+  let a = params.get("a"), b = params.get("b");
+  if (b && !runs.some(r => r.run_id === b)) b = null;    // e.g. a cancelled run without scores
+  if (a && !runs.some(r => r.run_id === a)) a = null;
+  if (b && !a) { const rb = runs.find(r => r.run_id === b); a = runs.find(r => r !== rb && r.name === rb?.name && (r.t || 0) < (rb?.t || 0))?.run_id || ""; }
+  const opts = sel => runs.map(r => `<option value="${esc(r.run_id)}" ${r.run_id === sel ? "selected" : ""}>${esc(r.name)} · ${esc(ago(r.t))} · ${esc(r.run_id)}</option>`).join("");
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Compare runs</h1><p>A change is called better or worse only when a paired test over shared cases says it isn't noise.</p></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="ab">
+      <div class="side"><label for="ca"><span class="tag-a">A</span>Baseline</label><select class="input" id="ca"><option value="">Choose a run…</option>${opts(a)}</select></div>
+      <button class="btn icon" id="cswap" title="Swap A and B" aria-label="Swap baseline and candidate" style="margin-top:18px">${icon("swap")}</button>
+      <div class="side"><label for="cb"><span class="tag-b">B</span>Candidate</label><select class="input" id="cb"><option value="">Choose a run…</option>${opts(b)}</select></div></div></div><div id="cres"></div>`;
+  const go = () => { const A = $("#ca").value, B = $("#cb").value; if (A && B) location.hash = `#/compare?a=${encodeURIComponent(A)}&b=${encodeURIComponent(B)}`; };
+  $("#ca").onchange = go; $("#cb").onchange = go;
+  $("#cswap").onclick = () => { const A = $("#ca").value; $("#ca").value = $("#cb").value; $("#cb").value = A; go(); };
+  if (!a && !b && runs.length > 1) {   // default: the newest run that has an earlier run of the same config and dataset
+    const cand = runs.find(r => previousRun(r)) || runs[0], prev = previousRun(cand) || runs.find(r => r !== cand);
+    a = prev.run_id; b = cand.run_id; $("#ca").value = a; $("#cb").value = b;
+  }
+  if (!a || !b) { $("#cres").innerHTML = `<div class="card"><div class="empty">${icon("compare")}<b>Pick two runs</b>Usually the same config before and after a change.</div></div>`; return; }
+  const c = await api(`/api/v1/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`);
+  const rows = c.metrics.filter(m => m.a != null || m.b != null);
+  const worse = rows.filter(m => m.verdict === "WORSE"), better = rows.filter(m => m.verdict === "better");
+  const verdict = m => m.verdict === "better" ? `<span class="badge b-good">${icon("check")}Better</span>` : m.verdict === "WORSE" ? `<span class="badge b-bad">${icon("x")}Worse</span>`
+    : m.verdict === "n.s." ? `<span class="badge b-mute" title="Not significant: could be noise">Not significant</span>`
+    : `<span class="muted small" title="The paired test only uses cases scored in both runs">${m.verdict === "same" ? "No change on shared cases" : "–"}</span>`;
+  const rate = rows.filter(m => RATE.has(m.metric) && m.a != null && m.b != null);
+  $("#cres").innerHTML = `${worse.length ? `<div class="banner bad" style="margin-bottom:16px">${icon("x")}<div><b>Significant regression${worse.length > 1 ? "s" : ""}:</b> ${worse.map(m => esc(lab(m.metric))).join(", ")}</div></div>`
+      : `<div class="banner ${better.length ? "good" : "info"}" style="margin-bottom:16px">${icon(better.length ? "check" : "info")}<div>${better.length ? `<b>Significant improvement:</b> ${better.map(m => esc(lab(m.metric))).join(", ")}. ` : ""}No significant regressions.</div></div>`}
+    <div class="card" id="dumb" style="margin-bottom:16px"><div class="card-h"><h2>Rates, baseline vs candidate</h2><div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
+    <div class="card"><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th class="r">A</th><th class="r">B</th><th class="r">Change</th><th class="r">Cases better / worse</th><th class="r">p</th><th>Verdict</th></tr></thead><tbody>${
+      rows.map(m => `<tr><td>${esc(lab(m.metric))}${LOWER_BETTER.has(m.metric) ? ' <span class="muted">↓</span>' : ""}</td><td class="r num">${fmtMetric(m.metric, m.a)}</td><td class="r num">${fmtMetric(m.metric, m.b)}</td>
+        <td class="r num">${m.delta == null ? "–" : (m.delta > 0 ? "+" : "") + (RATE.has(m.metric) ? (m.delta * 100).toFixed(1) + " pts" : m.metric === "latency_s" ? secs(m.delta) : fix(m.delta, 2))}</td>
+        <td class="r num">${m.n ? `${m.wins} / ${m.losses} <span class="muted">of ${m.n}</span>` : "–"}</td><td class="r num">${m.p == null ? "–" : m.p < .001 ? "<0.001" : fix(m.p, 3)}</td><td>${verdict(m)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  tableToggle($("#dumb"), body => dumbbell(body, rate), () => `<table class="t"><thead><tr><th>Metric</th><th class="r">A</th><th class="r">B</th></tr></thead><tbody>${rate.map(m => `<tr><td>${esc(lab(m.metric))}</td><td class="r num">${pct(m.a)}</td><td class="r num">${pct(m.b)}</td></tr>`).join("")}</tbody></table>`);
+  await caseDiff(a, b);
+}
+
+/** Case-by-case diff of two runs: which questions got better or worse (matched on case id and repeat). */
+async function caseDiff(a, b) {
+  const host = document.createElement("div"); host.className = "card"; host.style.marginTop = "16px"; $("#cres").appendChild(host);
+  let A, B;
+  try { [A, B] = await Promise.all([a, b].map(id => api(`/api/v1/runs/${encodeURIComponent(id)}/cases`).then(r => r.cases))); }
+  catch (e) { host.innerHTML = `<div class="empty">${icon("lock")}<b>Case-level diff unavailable</b>${esc(e.message)}</div>`; return; }
+  const key = c => c.case_id + "#" + (c.repeat || 0), mapA = new Map(A.map(c => [key(c), c]));
+  const RANK = {pass: 2, na: 1, fail: 0, error: 0};
+  const NOISE = new Set(["latency_s", "total_tokens", "cost_usd"]);    // differ on every run; not a change in quality
+  const scoresDiffer = (x, y) => Object.keys({...x.scores, ...y.scores}).some(k => !k.startsWith("_") && !NOISE.has(k) && (x.scores[k] ?? null) !== (y.scores[k] ?? null));
+  const pairs = B.filter(c => mapA.has(key(c))).map(cb => {
+    const ca = mapA.get(key(cb)), oa = outcome(ca), ob = outcome(cb);
+    const kind = RANK[ob] > RANK[oa] || (oa === "error" && ob === "fail") ? "improved" : RANK[ob] < RANK[oa] || (oa === "fail" && ob === "error") ? "regressed"
+      : (ca.answer || "") !== (cb.answer || "") || scoresDiffer(ca, cb) ? "changed" : "same";
+    return {ca, cb, oa, ob, kind};
+  });
+  const n = k => pairs.filter(p => p.kind === k).length;
+  const onlyA = A.length - pairs.length, onlyB = B.length - pairs.length;
+  let f = n("regressed") ? "regressed" : n("improved") ? "improved" : "";
+  host.innerHTML = `<div class="card-h"><h2>Case-level changes</h2><span class="sub">${pairs.length} shared cases${onlyA || onlyB ? ` · ${onlyA} only in A · ${onlyB} only in B` : ""}</span></div>
+    <div class="filters"><div class="seg" id="cdf">${[["", "All", pairs.length], ["regressed", "Regressed", n("regressed")], ["improved", "Improved", n("improved")], ["changed", "Changed", n("changed")], ["same", "Unchanged", n("same")]]
+      .map(([k, l, c]) => `<button data-v="${k}" class="${k === f ? "on" : ""}">${l} <span class="muted">${c}</span></button>`).join("")}</div></div><div class="table-scroll" id="cdt"></div>`;
+  const KB = {regressed: '<span class="badge b-bad">' + icon("down") + "Regressed</span>", improved: '<span class="badge b-good">' + icon("up") + "Improved</span>",
+    changed: '<span class="badge b-info" title="Same outcome, but the answer or a score differs">Changed</span>', same: '<span class="badge b-mute">Unchanged</span>'};
+  const draw = () => {
+    const rows = pairs.filter(p => !f || p.kind === f);
+    $("#cdt", host).innerHTML = rows.length ? `<table class="t"><thead><tr><th>Case</th><th>Question</th><th><span class="tag-a">A</span></th><th><span class="tag-b">B</span></th><th>Change</th><th class="r">Latency A → B</th></tr></thead><tbody>${rows.map((p, i) => `<tr class="click" data-i="${i}">
+      <td class="mono small">${esc(p.cb.case_id)}${p.cb.repeat ? " #" + p.cb.repeat : ""}</td><td class="wrap" title="${esc(p.cb.input)}">${esc(p.cb.input)}</td>
+      <td>${outBadge(p.oa)}</td><td>${outBadge(p.ob)}</td><td>${KB[p.kind]}</td><td class="r num small">${secs(p.ca.latency_s)} → ${secs(p.cb.latency_s)}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="empty">No cases in this group.</div>`;
+    $$("#cdt tr[data-i]", host).forEach(tr => tr.onclick = () => pairDrawer(rows, +tr.dataset.i, a, b));
+  };
+  $$("#cdf button", host).forEach(x => x.onclick = () => { f = x.dataset.v; $$("#cdf button", host).forEach(y => y.classList.toggle("on", y === x)); draw(); });
+  draw();
+}
+function pairDrawer(rows, i, a, b) {
+  const p = rows[i]; state.nav = rows.length > 1 ? {step: d => { if (rows[i + d]) pairDrawer(rows, i + d, a, b); }} : null;
+  const metrics = [...new Set([...Object.keys(p.ca.scores), ...Object.keys(p.cb.scores)])].filter(k => !k.startsWith("_") && (p.ca.scores[k] != null || p.cb.scores[k] != null));
+  const col = (c, o, tag, id) => `<div><div class="pair-h"><span class="tag-${tag}">${tag.toUpperCase()}</span><a class="mono" href="#/runs/${encodeURIComponent(id)}">${esc(id)}</a>${outBadge(o)}</div>
+    ${c.error ? `<div class="banner bad" style="margin-bottom:8px">${icon("alert")}<div class="mono small">${esc(c.error)}</div></div>` : ""}<div class="quote">${esc(c.answer || "(empty)")}</div>${traceHtml(c.trace).replace('class="sec"', 'class="sec" style="margin-top:14px"')}</div>`;
+  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(p.cb.case_id)}</h3><span class="muted small">A vs B</span>
+    <div class="drawer-nav"><span class="num">${i + 1} of ${rows.length}</span>
+      <button class="btn ghost sm icon js-prev" aria-label="Previous case" title="Previous (k)" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="btn ghost sm icon js-next" aria-label="Next case" title="Next (j)" ${i === rows.length - 1 ? "disabled" : ""}>${icon("down")}</button>
+      <button class="btn ghost icon js-close" aria-label="Close">${icon("x")}</button></div></div>
+    <div class="drawer-b"><div class="sec"><h4>Input</h4><div class="quote">${esc(p.cb.input)}</div></div>
+      ${p.cb.expected ? `<div class="sec"><h4>Expected</h4><div class="quote">${esc(p.cb.expected)}</div></div>` : ""}
+      <div class="sec io">${col(p.ca, p.oa, "a", a)}${col(p.cb, p.ob, "b", b)}</div>
+      <div class="sec"><h4>Scores</h4><table class="t"><thead><tr><th>Metric</th><th class="r"><span class="tag-a">A</span></th><th class="r"><span class="tag-b">B</span></th><th class="r">Change</th></tr></thead><tbody>${metrics.map(k =>
+        `<tr><td>${esc(lab(k))}</td><td class="r num">${fmtMetric(k, p.ca.scores[k])}</td><td class="r num">${fmtMetric(k, p.cb.scores[k])}</td><td class="r">${deltaSmall(p.cb.scores[k], p.ca.scores[k], k)}</td></tr>`).join("")}</tbody></table></div></div>`, {wide: true});
+  $("#drawer .js-prev")?.addEventListener("click", () => state.nav?.step(-1));
+  $("#drawer .js-next")?.addEventListener("click", () => state.nav?.step(1));
+}
+function dumbbell(el, rows) {
+  if (!rows.length) { el.innerHTML = `<div class="empty">No shared rate metrics.</div>`; return; }
+  const W = Math.max(360, el.clientWidth || 640), rowH = 28, m = {l: 150, r: 24, t: 6, b: 26}, H = m.t + m.b + rows.length * rowH, X = v => m.l + v * (W - m.l - m.r);
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Baseline versus candidate">`;
+  [0, .25, .5, .75, 1].forEach(t => s += `<line class="gridline" x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}"/><text class="tick" x="${X(t)}" y="${H - 8}" text-anchor="middle">${t * 100}%</text>`);
+  rows.forEach((r, i) => {
+    const cy = m.t + i * rowH + rowH / 2;
+    s += `<text class="tick" x="${m.l - 12}" y="${cy + 4}" text-anchor="end" style="fill:var(--ink-2);font-size:12px">${esc(lab(r.metric))}</text>`;
+    s += `<line x1="${X(r.a)}" x2="${X(r.b)}" y1="${cy}" y2="${cy}" stroke="var(--line-2)" stroke-width="2"/>`;
+    s += `<circle cx="${X(r.a)}" cy="${cy}" r="7" fill="var(--surface)" stroke="var(--s1)" stroke-width="2.5"><title>A: ${pct(r.a)}</title></circle>`;
+    s += `<circle cx="${X(r.b)}" cy="${cy}" r="3.5" fill="var(--s2)"><title>B: ${pct(r.b)}</title></circle>`;
+  });
+  el.innerHTML = `<div class="legend"><span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--s1)" stroke-width="2.5"/></svg>A (baseline)</span><span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3.5" fill="var(--s2)"/></svg>B (candidate)</span></div><div class="chart">${s}</svg></div>`;
+}
+
+async function viewJobs() {
+  crumbs(["Jobs"]); setNav("#/jobs");
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Jobs</h1><p>The shared job queue for this project. Any server or worker can run a job; if one stops, another resumes the run.</p></div>
+    <div class="actions">${pcan("run") ? `<button class="btn primary" id="newrun">${icon("play")}New run</button>` : ""}</div></div>
+    <div class="card"><div class="filters"><div class="seg" id="js"><button data-v="" class="on">All</button><button data-v="queued">Queued</button><button data-v="running">Running</button><button data-v="finished">Finished</button><button data-v="failed">Failed</button><button data-v="cancelled">Cancelled</button></div></div><div id="jt"></div></div>`;
+  $("#newrun")?.addEventListener("click", newRunModal);
+  let st = "";
+  $$("#js button").forEach(b => b.onclick = () => { st = b.dataset.v; $$("#js button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  const draw = async () => {
+    const {jobs} = await api("/api/v1/jobs?" + PQ() + (st ? "&status=" + st : ""));
+    if (!setHTML($("#jt"), jobs.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Job</th><th>Config</th><th>Status</th><th style="width:150px">Progress</th><th>Worker</th><th class="r">Attempt</th><th>Gates</th><th>Started by</th><th>Submitted</th><th></th></tr></thead><tbody>${jobs.map(j => {
+      const p = j.progress || {}, frac = p.planned ? Math.min(1, (p.done || 0) / p.planned) : (j.status === "finished" ? 1 : 0);
+      return `<tr class="click" data-job="${esc(j.id)}">
+      <td class="mono small">${esc(j.id)}</td><td>${esc(j.config || "resume")}${j.params?.dataset ? `<div class="small muted mono">${esc(j.params.dataset.name)}@${esc(j.params.dataset.version)}</div>` : ""}</td>
+      <td>${statusBadge(j.status)}${j.cancel_requested && j.status === "running" ? ' <span class="badge b-warn">stopping</span>' : ""}</td>
+      <td>${j.status === "queued" ? '<span class="muted small">waiting for a worker</span>' : `<div class="progress" title="${p.done ?? 0} of ${p.planned ?? "?"}"><i style="width:${(frac * 100).toFixed(1)}%"></i></div><div class="small muted num">${p.done ?? "–"} / ${p.planned ?? "–"}</div>`}</td>
+      <td class="mono small">${esc(j.worker || "–")}</td><td class="r num">${j.attempts}${j.attempts > 1 ? ` <span class="badge b-warn" title="Resumed after a worker stopped">failover</span>` : ""}</td>
+      <td>${j.gates ? gateBadge(j.gates) : "–"}</td><td>${esc(j.submitted_by)}</td>
+      <td title="${esc(j.submitted_at)}">${ago(new Date(j.submitted_at))}</td>
+      <td>${j.run_id ? `<a href="#/runs/${encodeURIComponent(j.run_id)}" onclick="event.stopPropagation()">Run</a>` : ""}${["queued", "running"].includes(j.status) && pcan("run") ? ` <button class="btn sm js-cancel" data-id="${esc(j.id)}">Cancel</button>` : ""}
+        ${j.error ? `<div class="small" style="color:var(--crit-ink);max-width:260px">${esc(j.error)}</div>` : ""}</td></tr>`;
+    }).join("")}</tbody></table></div>`
+      : `<div class="empty">${icon("jobs")}<b>No jobs</b>Start a run to see it here.</div>`)) return;
+    $$(".js-cancel").forEach(b => b.onclick = async e => { e.stopPropagation(); try { await api(`/api/v1/jobs/${b.dataset.id}/cancel`, {method: "POST"}); toast("Cancel requested"); draw(); } catch (err) { toast(err.message, true); } });
+    $$("#jt tr[data-job]").forEach(tr => tr.onclick = () => jobDrawer(tr.dataset.job));
+  };
+  await draw(); every(4000, draw);
+}
+async function jobDrawer(id) {
+  const j = await api(`/api/v1/jobs/${encodeURIComponent(id)}`);
+  const E = {submitted: "Submitted", claimed: "Picked up by a worker", reclaimed: "Taken over by another worker", released: "Handed back to the queue", finished: "Finished", failed: "Failed", cancelled: "Cancelled", "cancel-requested": "Cancel requested", abandoned: "Abandoned"};
+  openDrawer(`<div class="drawer-h"><h3 class="mono">${esc(j.id)}</h3>${statusBadge(j.status)}<button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <div class="drawer-b"><div class="sec"><dl class="kv"><dt>Project</dt><dd>${esc(j.project)}</dd><dt>Config</dt><dd>${esc(j.config || "–")}</dd><dt>Run</dt><dd class="mono">${esc(j.run_id || "–")}</dd>
+      <dt>Attempts</dt><dd>${j.attempts} of ${j.max_attempts}</dd><dt>Priority</dt><dd>${j.priority}</dd><dt>Last heartbeat</dt><dd>${esc(j.heartbeat_at || "–")}</dd></dl></div>
+    <div class="sec"><h4>Timeline</h4><table class="t"><tbody>${j.events.map(e => `<tr><td class="small num">${esc(fullTime(new Date(e.ts * 1000)))}</td><td><b>${esc(E[e.event] || e.event)}</b>${e.detail ? `<div class="small muted">${esc(e.detail)}</div>` : ""}</td><td class="mono small">${esc(e.worker || "")}</td></tr>`).join("")}</tbody></table></div></div>`);
+}
+async function newRunModal() {
+  let configs = [], datasets = [], conns = [];
+  const P = encodeURIComponent(state.project);
+  try {
+    [configs, datasets] = await Promise.all([api("/api/v1/configs?" + PQ()).then(r => r.configs),
+      api(`/api/v1/projects/${P}/datasets`).then(r => r.datasets.filter(d => d.latest))]);
+    conns = await api(`/api/v1/projects/${P}/connections`).then(r => r.connections).catch(() => []);
+  } catch (e) { toast(e.message, true); return; }
+  const agents = conns.filter(c => c.kind === "agent" || c.kind === "tool"), judges = conns.filter(c => c.kind === "model");
+  const copt = c => `<option value="${esc(c.name)}">${esc(c.name)} · ${esc(c.title)}${c.last_test && !c.last_test.ok ? " · last test failed" : ""}</option>`;
+  const usable = configs.length || agents.length;
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="nrh" style="width:min(520px,94vw)"><div class="card-h"><h2 id="nrh">New evaluation run</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <form class="card-b" id="nrf">${usable ? `
+      <div class="field"><label for="nrc">Config</label><select class="input" id="nrc">${configs.map(c => `<option>${esc(c)}</option>`).join("")}${agents.length ? `<option value="">None · evaluate a connection with a dataset</option>` : ""}</select>
+        <span class="hint" id="nrc-h"></span></div>
+      <div class="field"><label for="nra">Agent</label><select class="input" id="nra"><option value="" id="nra-own">The config's own agent</option>${agents.map(copt).join("")}</select>
+        <span class="hint">${agents.length ? "A connected agent or MCP tool server replaces the config's agent for this run." : `No agents connected yet. <a href="#/connections" class="js-x">Connect one</a>`}</span></div>
+      <div class="field"><label for="nrj">Judge model</label><select class="input" id="nrj"><option value="" id="nrj-own">The config's own judge</option>${judges.map(copt).join("")}</select>
+        <span class="hint">Grades correctness and faithfulness. Without a judge, only rule-based checks run.</span></div>
+      <div class="field"><label for="nrd">Dataset version</label><select class="input" id="nrd"><option value="" id="nrd-own">The config's own dataset file</option>${datasets.map(d => `<option value="${esc(d.name)}@${esc(d.latest.version)}">${esc(d.name)}@${esc(d.latest.version)} · ${esc(d.split)} · ${d.latest.cases} cases${d.max_runs_per_version ? ` · limit ${d.max_runs_per_version} runs` : ""}</option>`).join("")}</select>
+        <span class="hint">Pinning a registered version makes the run traceable to the exact questions used.</span></div>
+      <div class="grid g-2e" style="gap:12px"><div class="field"><label for="nrl">Limit</label><input class="input" id="nrl" type="number" min="1" placeholder="All cases"></div>
+      <div class="field"><label for="nrp">Priority</label><input class="input" id="nrp" type="number" min="-10" max="10" value="0"></div></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">${icon("play")}Start run</button></div>`
+      : `<div class="empty">${icon("plug")}<b>Nothing to run yet</b>Connect an agent, or ask an administrator to add a config.${pcan("connections") ? `<div style="margin-top:12px"><a class="btn primary js-x" href="#/connections">${icon("plug")}Connect an agent</a></div>` : ""}</div>`}</form></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $$(".js-x", m).forEach(b => b.addEventListener("click", close));
+  m.onclick = e => { if (e.target === m) close(); };
+  if (!usable) return;
+  const sync = () => {
+    const none = !$("#nrc", m).value;
+    $("#nra-own", m).hidden = none; $("#nrd-own", m).hidden = none;
+    $("#nrj-own", m).textContent = none ? "No judge" : "The config's own judge";
+    if (none && !$("#nra", m).value && agents.length) $("#nra", m).value = agents[0].name;
+    if (none && !$("#nrd", m).value && datasets.length) $("#nrd", m).value = $("#nrd", m).options[1]?.value || "";
+    $("#nrc-h", m).innerHTML = none ? (datasets.length ? "The run uses the agent, judge and dataset chosen below." : `This needs a registered dataset. <a href="#/datasets" class="js-x">Add one</a>`)
+      : "Configs an administrator placed in this project's configs folder.";
+    $$("#nrc-h .js-x", m).forEach(b => b.addEventListener("click", close));
+  };
+  $("#nrc", m).onchange = sync; sync();
+  $("#nrf", m).onsubmit = async e => {
+    e.preventDefault();
+    const config = $("#nrc", m).value, agent = $("#nra", m).value, judge = $("#nrj", m).value, ds = $("#nrd", m).value;
+    if (!config && !agent) return toast("Choose a config or an agent", true);
+    if (!config && !ds) return toast("Choose a dataset version for a run without a config", true);
+    const body = {project: state.project, priority: +$("#nrp", m).value || 0};
+    if (config) body.config = config;
+    if (agent || judge) body.connections = Object.fromEntries([["agent", agent], ["judge", judge]].filter(([, v]) => v));
+    if ($("#nrl", m).value) body.limit = +$("#nrl", m).value;
+    if (ds) body.dataset = ds;
+    try { const r = await api("/api/v1/runs", {method: "POST", body: JSON.stringify(body)}); close(); toast("Run queued"); location.hash = "#/runs/" + encodeURIComponent(r.run_id); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+
+const SPLIT = {dev: ["b-info", "Development"], validation: ["b-mute", "Validation"], blind: ["b-warn", "Blind"]};
+const splitBadge = s => `<span class="badge ${(SPLIT[s] || ["b-mute"])[0]}">${s === "blind" ? icon("lock") : ""}${esc((SPLIT[s] || [0, s])[1])}</span>`;
+async function viewDatasets() {
+  crumbs(["Datasets"]); setNav("#/datasets");
+  const P = encodeURIComponent(state.project);
+  const d = await api(`/api/v1/projects/${P}/datasets`);
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Datasets</h1><p>Versioned test sets of project <b>${esc(curProject()?.name || state.project)}</b>. Versions never change; every run records the exact version it used.</p></div>
+    <div class="actions">${d.can_write ? `<button class="btn primary" id="newds">${icon("data")}New dataset</button>` : ""}</div></div>
+    <div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Development</b> sets are for tuning, <b>validation</b> for choosing between versions, <b>blind</b> for the final measurement. A question may appear in only one split: uploads that repeat a question from another split are rejected. Blind sets can be run by anyone in the project, but their questions and per-case results are visible to maintainers only.</div></div>
+    <div class="card">${d.datasets.length ? `<div class="table-scroll"><table class="t"><thead><tr><th>Dataset</th><th>Split</th><th>Latest</th><th class="r">Cases</th><th class="r">Versions</th><th>Run limit</th><th>Updated</th><th></th></tr></thead><tbody>${d.datasets.map(x => `<tr class="click" data-ds="${esc(x.name)}">
+      <td><div style="font-weight:600">${esc(x.name)}</div><div class="small muted">${esc(x.description || "")}</div></td><td>${splitBadge(x.split)}</td>
+      <td class="mono small">${x.latest ? esc(x.latest.version) + " · " + esc(x.latest.sha256.slice(0, 10)) : '<span class="muted">no versions</span>'}</td>
+      <td class="r num">${x.latest?.cases ?? "–"}</td><td class="r num">${x.versions}</td><td class="small">${x.max_runs_per_version ? x.max_runs_per_version + " per version" : '<span class="muted">none</span>'}</td>
+      <td>${x.latest ? ago(new Date(x.latest.created_at * 1000)) : "–"}</td>
+      <td>${(x.protected ? d.can_blind : d.can_write) ? `<button class="btn sm js-up" data-ds="${esc(x.name)}">${icon("upload")}New version</button>` : x.protected ? `<span class="small muted">${icon("lock")} maintainers</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="empty">${icon("data")}<b>No datasets in this project</b>${d.can_write ? "Create one, then upload a JSONL file of test cases." : "Ask a project runner or maintainer to add one."}</div>`}</div>`;
+  $("#newds")?.addEventListener("click", () => newDatasetModal(d.can_blind));
+  $$(".js-up").forEach(b => b.onclick = e => { e.stopPropagation(); uploadVersionModal(b.dataset.ds); });
+  $$("tr[data-ds]").forEach(tr => tr.onclick = () => datasetDrawer(tr.dataset.ds, d.can_blind));
+}
+function newDatasetModal(canBlind) {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>New dataset</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <form class="card-b" id="ndf"><div class="field"><label for="ndn">Name</label><input class="input" id="ndn" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="hr-policies"><span class="hint">Lowercase letters, digits, dot, dash, underscore.</span></div>
+    <div class="field"><label for="nds">Split</label><select class="input" id="nds"><option value="dev">Development (tuning)</option><option value="validation">Validation</option>${canBlind ? '<option value="blind">Blind (protected final test)</option>' : ""}</select>${canBlind ? "" : '<span class="hint">Blind sets can be created by project maintainers.</span>'}</div>
+    <div class="field"><label for="ndm">Run limit per version (optional)</label><input class="input" id="ndm" type="number" min="1" placeholder="No limit"><span class="hint">For blind sets: stops repeated runs used to tune against the test.</span></div>
+    <div class="field"><label for="ndd">Description</label><input class="input" id="ndd" maxlength="300"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">Create</button></div></form></div>`;
+  document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
+  $("#ndf", m).onsubmit = async e => {
+    e.preventDefault();
+    const body = {name: $("#ndn", m).value, split: $("#nds", m).value, description: $("#ndd", m).value};
+    if ($("#ndm", m).value) body.max_runs_per_version = +$("#ndm", m).value;
+    try { await api(`/api/v1/projects/${encodeURIComponent(state.project)}/datasets`, {method: "POST", body: JSON.stringify(body)}); m.remove(); toast("Dataset created"); uploadVersionModal(body.name); }
+    catch (err) { toast(err.message, true); }
+  };
+}
+function uploadVersionModal(name) {
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>New version of ${esc(name)}</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+    <form class="card-b" id="uvf"><div class="field"><label for="uvfile">JSONL file</label><input id="uvfile" type="file" accept=".jsonl,.json" required><span class="hint">One test case per line: {"id": ..., "input": ..., "expected_output": ...}</span></div>
+    <div class="field"><label for="uvn">What changed (optional)</label><input class="input" id="uvn" maxlength="500" placeholder="Fixed the expected answer for q7"></div>
+    <p class="small" id="uverr" style="color:var(--crit-ink)"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">${icon("upload")}Upload</button></div></form></div>`;
+  document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
+  $("#uvf", m).onsubmit = async e => {
+    e.preventDefault();
+    try { const text = await $("#uvfile", m).files[0].text();
+      const r = await api(`/api/v1/projects/${encodeURIComponent(state.project)}/datasets/${encodeURIComponent(name)}/versions?note=${encodeURIComponent($("#uvn", m).value)}`, {method: "PUT", body: text});
+      m.remove(); toast(r.unchanged ? `No change: identical to ${r.version}` : `Saved ${name}@${r.version} (${r.cases} cases)`); viewDatasets(); }
+    catch (err) { $("#uverr", m).textContent = err.message; }
+  };
+}
+async function datasetDrawer(name, canBlind) {
+  const P = encodeURIComponent(state.project), N = encodeURIComponent(name);
+  const d = await api(`/api/v1/projects/${P}/datasets/${N}`);
+  const ds = d.dataset, vers = d.versions;
+  const EV = {"created": "Created", "version-added": "Version added", "policy-changed": "Policy changed"};
+  openDrawer(`<div class="drawer-h"><h3>${esc(name)}</h3>${splitBadge(ds.split)}${ds.protected ? `<span class="badge b-mute">${icon("lock")}Protected</span>` : ""}<button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <div class="drawer-b">
+      <div class="sec"><h4>Versions</h4><table class="t"><thead><tr><th>Version</th><th class="r">Cases</th><th>SHA-256</th><th class="r">Runs</th><th>By</th><th></th></tr></thead><tbody>${vers.map(x => `<tr><td class="mono">${esc(x.version)}${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ""}</td><td class="r num">${x.cases}</td><td class="mono small" title="${esc(x.sha256)}">${esc(x.sha256.slice(0, 12))}</td><td class="r num">${x.runs}${ds.max_runs_per_version ? ` / ${ds.max_runs_per_version}` : ""}</td><td class="small">${esc(x.created_by)}<div class="muted">${esc(fullTime(new Date(x.created_at * 1000)))}</div></td>
+        <td>${d.can_read_content ? `<button class="btn sm js-dl" data-v="${esc(x.version)}">${icon("download")}</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No versions yet</td></tr>'}</tbody></table></div>
+      ${vers.length > 1 && d.can_read_content ? `<div class="sec"><h4>Compare versions</h4><div style="display:flex;gap:8px;align-items:center"><select class="input" id="dva">${vers.map((x, i) => `<option ${i === 1 ? "selected" : ""}>${esc(x.version)}</option>`).join("")}</select><span>→</span><select class="input" id="dvb">${vers.map(x => `<option>${esc(x.version)}</option>`).join("")}</select><button class="btn sm" id="dvgo">Diff</button></div><div id="dvres" class="small" style="margin-top:8px"></div></div>` : ""}
+      ${canBlind ? `<div class="sec"><h4>Policy</h4><div class="field"><label for="dpm">Run limit per version</label><input class="input" id="dpm" type="number" min="1" value="${ds.max_runs_per_version || ""}" placeholder="No limit"></div>
+        ${ds.split !== "blind" ? `<div class="field"><label for="dps">Split</label><select class="input" id="dps">${["dev", "validation", "blind"].map(s => `<option ${s === ds.split ? "selected" : ""}>${s}</option>`).join("")}</select><span class="hint">Moving to blind protects it permanently.</span></div>` : ""}
+        <button class="btn sm" id="dpsave">Save policy</button></div>` : ""}
+      <div class="sec"><h4>History</h4><table class="t"><tbody>${d.history.map(h => `<tr><td class="small num">${esc(fullTime(new Date(h.ts * 1000)))}</td><td><b>${esc(EV[h.event] || h.event)}</b> ${h.version ? `<span class="mono">${esc(h.version)}</span>` : ""}<div class="small muted">${esc(Object.entries(h.detail || {}).map(([k, v]) => k + ": " + (Array.isArray(v) ? v.join(" → ") : v)).join(" · "))}</div></td><td class="small">${esc(h.actor || "")}</td></tr>`).join("")}</tbody></table></div>
+    </div>`);
+  $$("#drawer .js-dl").forEach(b => b.onclick = async () => {
+    const t = await api(`/api/v1/projects/${P}/datasets/${N}/versions/${encodeURIComponent(b.dataset.v)}`);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], {type: "application/x-ndjson"})); a.download = `${name}@${b.dataset.v}.jsonl`; a.click();
+  });
+  $("#dvgo")?.addEventListener("click", async () => {
+    const r = await api(`/api/v1/projects/${P}/datasets/${N}/diff?a=${encodeURIComponent($("#dva").value)}&b=${encodeURIComponent($("#dvb").value)}`);
+    $("#dvres").innerHTML = `<b>${r.added.length}</b> added · <b>${r.removed.length}</b> removed · <b>${r.changed.length}</b> changed<div class="mono muted">${esc([...r.added.map(x => "+" + x), ...r.removed.map(x => "-" + x), ...r.changed.map(x => "~" + x)].slice(0, 60).join("  "))}</div>`;
+  });
+  $("#dpsave")?.addEventListener("click", async () => {
+    const body = {max_runs_per_version: $("#dpm").value ? +$("#dpm").value : null}; if ($("#dps")) body.split = $("#dps").value;
+    try { await api(`/api/v1/projects/${P}/datasets/${N}`, {method: "PATCH", body: JSON.stringify(body)}); toast("Policy saved"); datasetDrawer(name, canBlind); viewDatasets(); } catch (e) { toast(e.message, true); }
+  });
+}
+
+async function viewReview(params) {
+  crumbs(["Judge reliability"]); setNav("#/review");
+  const P = encodeURIComponent(state.project), run = params.get("run") || "";
+  const a = await api(`/api/v1/projects/${P}/agreement${run ? "?run_id=" + encodeURIComponent(run) : ""}`);
+  const runs = await loadRuns();
+  const ms = Object.entries(a.metrics).map(([m, x]) => ({metric: m, ...x}));
+  const REL = {reliable: ["b-good", "Reliable"], unreliable: ["b-bad", "Unreliable"], "insufficient data": ["b-mute", "Need more reviews"]};
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>Judge reliability</h1><p>How often the automated judge agrees with human reviewers, per metric. Review answers from any run's Cases tab.</p></div>
+    <div class="actions"><select class="input" id="rvrun" style="max-width:340px"><option value="">All runs in this project</option>${runs.filter(r => r.headline).map(r => `<option value="${esc(r.run_id)}" ${r.run_id === run ? "selected" : ""}>${esc(r.name)} · ${esc(r.run_id)}</option>`).join("")}</select>
+      ${pcan("review") ? `<button class="btn" id="rvexp">${icon("download")}Export calibration set</button>` : ""}</div></div>
+    <div class="grid g-tiles" style="margin-bottom:16px">
+      ${tile("Items reviewed", String(a.items_reviewed), "", "<span>question–answer pairs</span>")}
+      ${tile("Reviewers", String(a.reviewers.length), "", `<span>${esc(a.reviewers.slice(0, 3).join(", "))}${a.reviewers.length > 3 ? "…" : ""}</span>`)}
+      ${tile("Metrics reviewed", String(ms.length), "", `<span>${ms.filter(m => m.reliability === "reliable").length} reliable</span>`)}
+      ${tile("Pass threshold", pct(a.threshold), "", `<span>reliable needs ≥ ${a.min_n} reviews</span>`)}</div>
+    ${ms.length ? `<div class="card" id="agc" style="margin-bottom:16px"><div class="card-h"><h2>Judge–human agreement</h2><span class="sub">share of items where judge and reviewer agree on pass/fail, with 95% confidence interval</span><div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>
+    <div class="card" style="margin-bottom:16px"><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th>Scored by</th><th class="r">n</th><th class="r">Agreement</th><th class="r">Cohen's κ</th><th class="r" title="Mean absolute difference">MAE</th><th class="r" title="Judge minus human: positive means the judge is too lenient">Bias</th><th class="r" title="Judge passed, human failed">Too lenient</th><th class="r" title="Judge failed, human passed">Too strict</th><th class="r">Judge → human mean</th><th>Reliability</th></tr></thead><tbody>${ms.map(m => `<tr>
+      <td>${esc(lab(m.metric))}</td><td><span class="chip">${m.source === "judge" ? "LLM judge" : "rule"}</span></td><td class="r num">${m.n}</td>
+      <td class="r num">${pct(m.agreement)}${m.agreement_ci ? `<div class="small muted">${pct(m.agreement_ci[0])}–${pct(m.agreement_ci[1])}</div>` : ""}</td>
+      <td class="r num">${m.kappa == null ? "–" : fix(m.kappa, 2)}</td><td class="r num">${m.mae == null ? "–" : fix(m.mae, 2)}</td><td class="r num">${m.bias == null ? "–" : (m.bias > 0 ? "+" : "") + fix(m.bias, 2)}</td>
+      <td class="r num">${m.judge_pass_human_fail}</td><td class="r num">${m.judge_fail_human_pass}</td><td class="r num">${pct(m.judge_mean)} → ${pct(m.human_mean)}</td>
+      <td><span class="badge ${(REL[m.reliability] || REL["insufficient data"])[0]}">${esc((REL[m.reliability] || [0, m.reliability])[1])}</span>${m.inter_reviewer ? `<div class="small muted" title="Agreement between reviewers on the same items">reviewers agree ${pct(m.inter_reviewer.pairwise_agreement)} (${m.inter_reviewer.items})</div>` : ""}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="grid g-2e"><div class="card"><div class="card-h"><h2>Largest disagreements</h2><span class="sub">read these first</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th>Case</th><th class="r">Judge</th><th class="r">Human</th><th>Comment</th></tr></thead><tbody>${
+      ms.flatMap(m => m.disagreements.map(d => ({...d, metric: m.metric}))).slice(0, 25).map(d => `<tr class="click" data-run="${esc(d.run_id)}"><td>${esc(lab(d.metric))}</td><td class="mono small">${esc(d.case_id)}<div class="muted">${esc(d.run_id)}</div></td><td class="r num">${fmtMetric(d.metric, d.judge)}</td><td class="r num">${fmtMetric(d.metric, d.human)}</td><td class="small">${esc(d.comment || "")}<div class="muted">${esc(d.reviewer)}</div></td></tr>`).join("") || '<tr><td colspan="5" class="muted">No disagreements.</td></tr>'}</tbody></table></div></div>
+      <div class="card"><div class="card-h"><h2>Agreement by run</h2><span class="sub">calibration over time</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Metric</th><th>Run</th><th class="r">n</th><th class="r">Agreement</th><th class="r">κ</th></tr></thead><tbody>${
+      ms.flatMap(m => m.by_run.map(r => ({...r, metric: m.metric}))).map(r => `<tr><td>${esc(lab(r.metric))}</td><td class="mono small">${esc(r.run_id)}</td><td class="r num">${r.n}</td><td class="r num">${pct(r.agreement)}</td><td class="r num">${r.kappa == null ? "–" : fix(r.kappa, 2)}</td></tr>`).join("")}</tbody></table></div></div></div>`
+    : `<div class="card"><div class="empty">${icon("check")}<b>No reviews yet</b>Open a run, select a case in the Cases tab, and mark each judge score as Pass or Fail. Agreement appears here.</div></div>`}`;
+  $("#rvrun").onchange = () => location.hash = "#/review" + ($("#rvrun").value ? "?run=" + encodeURIComponent($("#rvrun").value) : "");
+  bindRunRows(v);
+  $("#rvexp")?.addEventListener("click", async () => {
+    const t = await api(`/api/v1/projects/${P}/reviews/export${run ? "?run_id=" + encodeURIComponent(run) : ""}`);
+    const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([t], {type: "application/x-ndjson"})); el.download = `${state.project}-judge-calibration.jsonl`; el.click();
+  });
+  if (ms.length) tableToggle($("#agc"), body => intervalChart(body, ms.filter(m => m.agreement != null).map(m => ({metric: m.metric, mean: m.agreement, ci95: m.agreement_ci, n: m.n}))),
+    () => `<table class="t"><thead><tr><th>Metric</th><th class="r">Agreement</th><th class="r">95% CI</th><th class="r">n</th></tr></thead><tbody>${ms.map(m => `<tr><td>${esc(lab(m.metric))}</td><td class="r num">${pct(m.agreement)}</td><td class="r num">${m.agreement_ci ? pct(m.agreement_ci[0]) + "–" + pct(m.agreement_ci[1]) : "–"}</td><td class="r num">${m.n}</td></tr>`).join("")}</tbody></table>`);
+}
+
+async function viewProject() {
+  crumbs(["Project & access"]); setNav("#/project");
+  const P = encodeURIComponent(state.project);
+  const pr = await api(`/api/v1/projects/${P}`);
+  const keys = pcan("keys") ? (await api(`/api/v1/projects/${P}/keys`)).keys : null;
+  const roles = ["viewer", "reviewer", "runner", "maintainer", "owner"];
+  const RD = {viewer: "Read runs, reports and non-blind datasets", reviewer: "+ review judge decisions", runner: "+ start runs, add dev/validation versions", maintainer: "+ blind sets, API keys, delete runs", owner: "+ manage members"};
+  const v = $("#view");
+  v.innerHTML = `<div class="page-h"><div><h1>${esc(pr.name)}</h1><p><span class="mono">${esc(pr.id)}</span> · your role: <b>${esc(pr.role)}</b>${pr.archived ? ' · <span class="badge b-warn">archived</span>' : ""}</p></div>
+    <div class="actions">${can("admin") ? `<button class="btn" id="newproj">${icon("users")}New project</button>` : ""}</div></div>
+    <div class="grid g-2e" style="margin-bottom:16px">
+      <div class="card"><div class="card-h"><h2>Members</h2><span class="sub">users and identity-provider groups</span></div>
+        <div class="table-scroll"><table class="t"><thead><tr><th>Member</th><th>Type</th><th>Role</th><th>Added</th><th></th></tr></thead><tbody>${pr.members.map(m => `<tr><td>${esc(m.principal)}</td><td><span class="chip">${esc(m.kind)}</span></td><td>${esc(m.role)}</td><td class="small">${esc(m.added_by || "")}<div class="muted">${esc(ago(new Date(m.added_at * 1000)))}</div></td>
+          <td>${pcan("members") ? `<button class="btn sm js-rm" data-k="${esc(m.kind)}" data-p="${esc(m.principal)}">Remove</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">${state.project === "default" ? "Platform roles (viewer, runner, admin) apply to this project." : "No members yet."}</td></tr>`}</tbody></table></div>
+        ${pcan("members") ? `<form class="card-b" id="mf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line)">
+          <div class="field" style="margin:0"><label for="mk">Type</label><select class="input" id="mk"><option value="user">User</option><option value="group">IdP group</option></select></div>
+          <div class="field" style="margin:0;flex:1;min-width:160px"><label for="mp">Name</label><input class="input" id="mp" required placeholder="jane@corp.com or hr-eval-team"></div>
+          <div class="field" style="margin:0"><label for="mr">Role</label><select class="input" id="mr">${roles.map(r => `<option>${r}</option>`).join("")}</select></div>
+          <button class="btn primary">Add / change</button></form>` : ""}</div>
+      <div class="card"><div class="card-h"><h2>Roles</h2></div><div class="card-b"><table class="t"><tbody>${roles.map(r => `<tr><td><b>${r}</b></td><td class="small">${esc(RD[r])}</td></tr>`).join("")}</tbody></table>
+        <p class="small muted" style="margin:10px 0 0">Platform administrators own every project. Each change here is written to the audit log.</p></div></div></div>
+    ${keys ? `<div class="card"><div class="card-h"><h2>Project API keys</h2><span class="sub">for CI pipelines; valid in this project only</span></div>
+      <div class="table-scroll"><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Created</th><th>Expires</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>${keys.map(k => `<tr><td>${esc(k.name)}<div class="mono small muted">${esc(k.id)}</div></td><td>${esc(k.role)}</td><td class="small">${esc(k.created_by)}<div class="muted">${esc(ago(new Date(k.created_at * 1000)))}</div></td>
+        <td class="small">${k.expires_at ? esc(fullTime(new Date(k.expires_at * 1000))) : "never"}</td><td class="small">${k.last_used_at ? esc(ago(new Date(k.last_used_at * 1000))) : "never"}</td>
+        <td>${k.revoked_at ? '<span class="badge b-mute">Revoked</span>' : k.expires_at && k.expires_at * 1000 < Date.now() ? '<span class="badge b-warn">Expired</span>' : '<span class="badge b-good">Active</span>'}</td>
+        <td>${k.revoked_at ? "" : `<button class="btn sm js-rev" data-id="${esc(k.id)}">Revoke</button>`}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No keys.</td></tr>'}</tbody></table></div>
+      <form class="card-b" id="kf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line)">
+        <div class="field" style="margin:0;flex:1;min-width:160px"><label for="kn">Name</label><input class="input" id="kn" required placeholder="github-actions"></div>
+        <div class="field" style="margin:0"><label for="kr">Role</label><select class="input" id="kr">${roles.slice(0, 4).map(r => `<option ${r === "runner" ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+        <div class="field" style="margin:0"><label for="ke">Expires in (days)</label><input class="input" id="ke" type="number" min="1" value="90"></div>
+        <button class="btn primary">${icon("key")}Create key</button></form><div id="newkey"></div></div>` : ""}`;
+  $$(".js-rm").forEach(b => b.onclick = async () => { if (!confirm(`Remove ${b.dataset.p}?`)) return; try { await api(`/api/v1/projects/${P}/members?kind=${b.dataset.k}&principal=${encodeURIComponent(b.dataset.p)}`, {method: "DELETE"}); toast("Removed"); viewProject(); } catch (e) { toast(e.message, true); } });
+  $("#mf")?.addEventListener("submit", async e => { e.preventDefault(); try { await api(`/api/v1/projects/${P}/members`, {method: "PUT", body: JSON.stringify({kind: $("#mk").value, principal: $("#mp").value.trim(), role: $("#mr").value})}); toast("Saved"); viewProject(); } catch (err) { toast(err.message, true); } });
+  $$(".js-rev").forEach(b => b.onclick = async () => { if (!confirm("Revoke this key? Pipelines using it will stop working.")) return; try { await api(`/api/v1/projects/${P}/keys/${b.dataset.id}`, {method: "DELETE"}); toast("Revoked"); viewProject(); } catch (e) { toast(e.message, true); } });
+  $("#kf")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    try { const k = await api(`/api/v1/projects/${P}/keys`, {method: "POST", body: JSON.stringify({name: $("#kn").value, role: $("#kr").value, expires_days: +$("#ke").value || null})});
+      $("#newkey").innerHTML = `<div class="banner good" style="margin:0 16px 16px">${icon("key")}<div><b>Copy this key now.</b> It is shown once; only its hash is stored.<div class="mono" style="margin-top:6px;word-break:break-all;user-select:all">${esc(k.key)}</div></div></div>`; }
+    catch (err) { toast(err.message, true); }
+  });
+  $("#newproj")?.addEventListener("click", () => {
+    const m = document.createElement("div"); m.className = "modal";
+    m.innerHTML = `<div class="card" role="dialog" aria-modal="true"><div class="card-h"><h2>New project</h2><button class="btn ghost icon right js-x" aria-label="Close">${icon("x")}</button></div>
+      <form class="card-b" id="npf"><div class="field"><label for="npi">Id</label><input class="input" id="npi" required pattern="[a-z0-9][a-z0-9._-]*" placeholder="hr-assistant"></div>
+      <div class="field"><label for="npn">Name</label><input class="input" id="npn" required placeholder="HR assistant"></div><div class="field"><label for="npd">Description</label><input class="input" id="npd"></div>
+      <p class="hint">Put this project's configs in <code>&lt;configs_dir&gt;/&lt;id&gt;/</code> on the server, then add members.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn js-x">Cancel</button><button class="btn primary">Create</button></div></form></div>`;
+    document.body.appendChild(m); $$(".js-x", m).forEach(b => b.onclick = () => m.remove());
+    $("#npf", m).onsubmit = async e => { e.preventDefault(); try { const p = await api("/api/v1/projects", {method: "POST", body: JSON.stringify({id: $("#npi", m).value, name: $("#npn", m).value, description: $("#npd", m).value})});
+      m.remove(); state.me = await api("/api/v1/me"); state.project = p.id; localStorage.setItem("zenspector_project", p.id); shell(); route(); toast("Project created"); } catch (err) { toast(err.message, true); } };
+  });
+}
+
+async function viewWorkers() {
+  crumbs(["Workers"]); setNav("#/workers");
+  const v = $("#view");
+  if (!can("admin")) { v.innerHTML = `<div class="card"><div class="empty">${icon("lock")}<b>Administrators only</b>Worker status needs the admin role.</div></div>`; return; }
+  const draw = async () => {
+    const w = await api("/api/v1/workers");
+    const q = w.queue || {};
+    const WS = {running: ["b-good", "Running"], draining: ["b-warn", "Draining"], stopped: ["b-mute", "Stopped"], unresponsive: ["b-bad", "Unresponsive"]};
+    setHTML(v, `<div class="page-h"><div><h1>Workers</h1><p>Every process that runs jobs from the shared queue. A worker that stops responding has its jobs taken over by another after the lease expires.</p></div></div>
+      <div class="grid g-tiles" style="margin-bottom:16px">${["queued", "running", "finished", "failed"].map(s => tile(s[0].toUpperCase() + s.slice(1) + " jobs", String(q[s] || 0), "", "<span>all projects</span>")).join("")}</div>
+      <div class="card"><div class="table-scroll"><table class="t"><thead><tr><th>Worker</th><th>Host</th><th>Status</th><th class="r">Slots</th><th class="r">Running</th><th>Version</th><th>Started</th><th>Last heartbeat</th></tr></thead><tbody>${w.workers.map(x => `<tr>
+        <td class="mono small">${esc(x.id)}${x.id === w.this_server.id ? ' <span class="chip">this server</span>' : ""}</td><td>${esc(x.host)}</td><td><span class="badge ${(WS[x.status] || ["b-mute"])[0]}">${esc((WS[x.status] || [0, x.status])[1])}</span></td>
+        <td class="r num">${x.slots}</td><td class="r num">${x.running}</td><td class="mono small">${esc(x.version || "")}</td><td>${esc(ago(new Date(x.started_at * 1000)))}</td><td>${esc(ago(new Date(x.heartbeat_at * 1000)))}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No workers have reported in the last hour.</td></tr>'}</tbody></table></div></div>`);
+  };
+  await draw(); every(5000, draw);
+}
+
+const LIVE_M = [["relevance", "Relevance"], ["faithfulness", "Faithfulness"], ["latency_s", "Latency"]];
+function liveRows(list) {
+  if (!list.length) return `<div class="empty">${icon("monitor")}<b>Waiting for conversations</b>Each conversation an agent sends to <code>/v1/traces</code> appears here, scored, within seconds (needs <code>zenspector monitor CONFIG --live</code> running).</div>`;
+  state.live = list;
+  return `<div class="table-scroll"><table class="t"><thead><tr><th>Scored</th><th>Agent</th><th>Question</th><th>Answer</th>${LIVE_M.map(([, l]) => `<th class="r">${l}</th>`).join("")}<th>Result</th></tr></thead><tbody>${list.map((c, i) => {
+    const sc = c.scores || {};
+    const res = c.error || sc.error === 1 ? `<span class="badge b-bad">Error</span>` : sc.gave_up === 1 ? `<span class="badge b-warn">Gave up</span>` : `<span class="badge b-good">Answered</span>`;
+    return `<tr class="click" data-live="${i}" tabindex="0"><td class="num small">${esc(new Date(c.at).toLocaleTimeString())}</td><td style="white-space:nowrap"><div class="small">${esc(c.service || "–")}</div><div class="mono small muted">${esc(c.version || "")}</div></td>
+      <td class="clip" title="${esc(c.question)}">${esc(c.question || "–")}</td><td class="clip" title="${esc(c.error || c.answer)}">${esc(c.error || c.answer || "–")}</td>
+      ${LIVE_M.map(([m]) => `<td class="r num">${fmtMetric(m, sc[m])}</td>`).join("")}<td>${res}</td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+function liveDrawer(c) {
+  const sc = c.scores || {};
+  const rows = Object.entries(sc).filter(([, v]) => v != null).map(([m, v]) => `<tr><td>${esc(lab(m))}</td><td class="r num">${fmtMetric(m, v)}</td></tr>`).join("");
+  openDrawer(`<div class="drawer-h"><div style="min-width:0"><h3>Conversation</h3><div class="small muted">${esc(c.service || "agent")} · ${esc(c.version || "")} · scored ${esc(fullTime(new Date(c.at)))}</div></div>
+      <button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <div class="drawer-b">
+      ${c.error ? `<div class="banner bad" style="margin-bottom:14px">${icon("alert")}<div>${esc(c.error)}</div></div>` : ""}
+      <div class="sec"><h4>Question</h4><div class="quote">${esc(c.question || "–")}</div></div>
+      <div class="sec"><h4>Answer</h4><div class="quote">${esc(c.answer || "–")}</div></div>
+      ${(c.sources || []).length ? `<div class="sec"><h4>Sources the answer was checked against</h4>${c.sources.map(t => `<div class="quote small" style="margin-bottom:6px">${esc(t)}</div>`).join("")}</div>`
+        : `<div class="sec"><h4>Sources</h4><p class="small muted" style="margin:0">None recorded, so faithfulness is not scored.</p></div>`}
+      <div class="sec"><h4>Scores</h4><table class="t"><tbody>${rows || '<tr><td class="muted">No scores</td></tr>'}</tbody></table></div>
+      <p class="small muted">Trace <span class="mono">${esc(c.trace_id || "")}</span></p>
+    </div>`);
+}
+const liveSub = n => n ? `${n} scored recently · updates every few seconds` : "updates every few seconds";
+async function viewMonitoring() {
+  crumbs(["Monitoring"]); setNav("#/monitoring");
+  let windows = [], live = {conversations: [], total: 0};
+  try { [{windows}, live] = await Promise.all([api("/api/v1/monitoring"), api("/api/v1/monitoring/live?limit=25").catch(() => live)]); } catch { /* not a member of the default project */ }
+  const v = $("#view");
+  const liveCard = `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Latest conversations</h2><span class="sub" id="live-sub">${liveSub(live.total)}</span></div><div id="live-b">${liveRows(live.conversations)}</div></div>`;
+  const startLive = () => {
+    $("#live-b")._html = liveRows(live.conversations); $("#live-sub")._html = liveSub(live.total);
+    const pick = e => { const tr = e.target.closest("tr[data-live]"); if (tr && (e.type === "click" || e.key === "Enter")) liveDrawer(state.live[+tr.dataset.live]); };
+    $("#live-b").addEventListener("click", pick); $("#live-b").addEventListener("keydown", pick);
+    every(4000, async () => { const d = await api("/api/v1/monitoring/live?limit=25"); setHTML($("#live-b"), liveRows(d.conversations)); setHTML($("#live-sub"), liveSub(d.total)); });
+  };
+  if (!windows.length) {
+    v.innerHTML = `<div class="page-h"><div><h1>Monitoring</h1><p>Quality of live traffic, scored from OpenTelemetry traces.</p></div></div>
+      ${liveCard}<div class="card"><div class="empty">${icon("chart")}<b>No trend windows yet</b>Trends and regression alerts appear after the first monitoring window (every <code>window_hours</code>).</div></div>`;
+    startLive();
+    return;
+  }
+  const last = windows[windows.length - 1], prev = windows[windows.length - 2];
+  const mval = (w, m) => w?.overall?.[m]?.mean;
+  const M = [["error", "Error rate"], ["gave_up", "Gave up"], ["faithfulness", "Faithfulness"], ["latency_s", "Latency"]].filter(([m]) => windows.some(w => mval(w, m) != null));
+  v.innerHTML = `<div class="page-h"><div><h1>Monitoring</h1><p>${windows.length} window${windows.length > 1 ? "s" : ""} · latest ending ${esc(fullTime(new Date(last.window_end)))}</p></div></div>
+    ${liveCard}
+    ${(last.alerts || []).length ? `<div class="banner bad" style="margin-bottom:16px">${icon("alert")}<div><b>${last.alerts.length} regression alert${last.alerts.length > 1 ? "s" : ""}</b><ul>${last.alerts.map(a => `<li>${esc(lab(a.metric))} (${esc(a.scope)}): ${fmtMetric(a.metric, a.previous)} → ${fmtMetric(a.metric, a.current)}, p=${fix(a.p_value, 4)}</li>`).join("")}</ul></div></div>`
+      : `<div class="banner good" style="margin-bottom:16px">${icon("check")}<div>No significant regressions in the latest window.</div></div>`}
+    <div class="grid g-tiles" style="margin-bottom:16px">${tile("Traces scored", String(last.n), "", `<span>last ${last.window_hours} h</span>`)}
+      ${M.map(([m, l]) => tile(l, fmtMetric(m, mval(last, m)), deltaHtml(mval(last, m), mval(prev, m), m), sparkline(windows.map(w => mval(w, m))))).join("")}</div>
+    <div class="grid g-2e">${M.map(([m, l]) => `<div class="card" data-m="${m}"><div class="card-h"><h2>${esc(l)}</h2><div class="right"><button class="btn sm js-toggle"></button></div></div><div class="card-b js-viz"></div></div>`).join("")}</div>
+    <div class="grid g-2e" style="margin-top:16px">
+      <div class="card"><div class="card-h"><h2>By agent version</h2><span class="sub">latest window</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Version</th>${M.map(([, l]) => `<th class="r">${esc(l)}</th>`).join("")}<th class="r">n</th></tr></thead><tbody>${
+        Object.entries(last.by_version || {}).map(([ver, st]) => `<tr><td class="mono">${esc(ver)}</td>${M.map(([m]) => `<td class="r num">${fmtMetric(m, st[m]?.mean)}</td>`).join("")}<td class="r num">${Math.max(0, ...Object.values(st).map(x => x.n || 0))}</td></tr>`).join("")}</tbody></table></div></div>
+      <div class="card"><div class="card-h"><h2>Failure patterns</h2><span class="sub">latest window</span></div><div class="card-b">${
+        [...(last.failure_patterns?.errors || []).map(([e, n]) => `<div style="display:flex;gap:10px;margin-bottom:8px"><span class="badge b-bad">${n}×</span><code>${esc(e)}</code></div>`),
+         ...(last.failure_patterns?.failing_tools || []).map(([t, n]) => `<div style="display:flex;gap:10px;margin-bottom:8px"><span class="badge b-warn">${n}×</span>tool <code>${esc(t)}</code> failed</div>`)].join("") || '<span class="muted">No recurring failures.</span>'}</div></div></div>`;
+  $$("[data-m]", v).forEach(card => {
+    const m = card.dataset.m, pts = windows.filter(w => mval(w, m) != null).map(w => ({x: new Date(w.window_end), y: mval(w, m), meta: `n=${w.overall[m].n}`}));
+    tableToggle(card, body => lineChart(body, [{name: lab(m), points: pts}], {height: 180, yFmt: RATE.has(m) ? pct : (y => fix(y, 1) + " s"), rate: RATE.has(m)}),
+      () => `<table class="t"><thead><tr><th>Window end</th><th class="r">${esc(lab(m))}</th></tr></thead><tbody>${pts.map(p => `<tr><td>${esc(fullTime(p.x))}</td><td class="r num">${fmtMetric(m, p.y)}</td></tr>`).join("")}</tbody></table>`);
+  });
+  startLive();
+}
+
+/* ============================================================ connections */
+const KIND_IC = {agent: "bot", tool: "tool", model: "spark", retriever: "data"};
+const KIND_ONE = {agent: "Agent", tool: "Tool server", model: "Judge model", retriever: "Knowledge base"};
+const initials = t => t.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+const connLogo = it => `<div class="logo k-${esc(it.kind)}" aria-hidden="true">${initials(it.title)}</div>`;
+function connStatus(c) {
+  const t = c.last_test;
+  if (!t) return `<span class="cstat"><i class="dot none"></i>Not tested</span>`;
+  return `<span class="cstat" title="${esc(t.detail)}"><i class="dot ${t.ok ? "ok" : "bad"}"></i>${t.ok ? "Working" : "Failing"}<span class="muted">· ${t.ok && t.latency_ms != null ? secs(t.latency_ms / 1000) + " · " : ""}${ago(new Date(t.at * 1000))}</span></span>`;
+}
+function testResult(r) {
+  return r.ok ? `<div class="banner good">${icon("check")}<div><b>Connected</b> · ${secs(r.latency_ms / 1000)} · ${esc(r.detail)}${r.reply ? `<div class="quote small" style="margin-top:6px">${esc(r.reply)}</div>` : ""}</div></div>`
+    : `<div class="banner bad">${icon("alert")}<div><b>Could not connect</b> · ${secs(r.latency_ms / 1000)}<div class="small" style="margin-top:4px;word-break:break-word">${esc(r.detail)}</div></div></div>`;
+}
+async function loadConnections() {
+  const P = encodeURIComponent(state.project);
+  const [cat, d] = await Promise.all([api("/api/v1/connections/catalog"), api(`/api/v1/projects/${P}/connections`)]);
+  state.conn = {catalog: cat.catalog, kinds: cat.kinds, list: d.connections, can_manage: d.can_manage, can_test: d.can_test};
+  return state.conn;
+}
+async function viewConnections(params) {
+  crumbs(["Connections"]); setNav("#/connections");
+  const S = await loadConnections();
+  const v = $("#view"), byType = {};
+  S.list.forEach(c => (byType[c.type] = byType[c.type] || []).push(c));
+  v.innerHTML = `<div class="page-h"><div><h1>Connections</h1><p>Connect the agents, tool servers, judge models and knowledge bases that project <b>${esc(curProject()?.name || state.project)}</b> evaluates. No code or config changes needed.</p></div></div>
+    ${S.list.length ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Connected</h2><span class="sub">${S.list.length} in this project</span></div><div class="table-scroll"><table class="t"><thead><tr><th>Name</th><th>Integration</th><th>Kind</th><th>Status</th><th>Updated</th><th></th></tr></thead><tbody>${S.list.map(c => `<tr class="click" data-conn="${esc(c.name)}">
+      <td><div style="font-weight:600" class="mono">${esc(c.name)}</div>${c.description ? `<div class="small muted">${esc(c.description)}</div>` : ""}</td>
+      <td><div class="ilabel">${connLogo(c)}<span>${esc(c.title)}</span></div></td><td>${esc(KIND_ONE[c.kind] || c.kind)}</td><td>${connStatus(c)}</td>
+      <td class="small"><span title="${esc(fullTime(new Date(c.updated_at * 1000)))}">${ago(new Date(c.updated_at * 1000))}</span><div class="muted">${esc((c.updated_by || "").replace(/ \(.*\)$/, ""))}</div></td>
+      <td class="r" style="white-space:nowrap">${S.can_test ? `<button class="btn sm js-test" data-conn="${esc(c.name)}">${icon("zap")}Test</button>` : ""}
+        <button class="btn sm ghost js-edit" data-conn="${esc(c.name)}">${icon(S.can_manage ? "edit" : "info")}${S.can_manage ? "Edit" : "View"}</button></td></tr>`).join("")}</tbody></table></div></div>`
+    : `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Nothing is connected yet.</b> Pick an integration below and press <b>Connect</b>. After you save, Zenspector sends it one test request; then choose it in <b>New run</b>.${S.can_manage ? "" : " Project maintainers and owners can add connections."}</div></div>`}
+    <div class="card"><div class="filters"><div class="seg" id="ck"><button data-v="" class="on">All</button>${Object.entries(S.kinds).map(([k, t]) => `<button data-v="${esc(k)}">${esc(t)}</button>`).join("")}</div>
+      <div class="search">${icon("search")}<input class="input" id="cq" placeholder="Search integrations" aria-label="Search integrations"></div></div>
+      <div class="card-b" id="cgrid"></div></div>
+    <p class="small muted" style="margin-top:12px">${icon("lock")} Secrets are encrypted on the server and never shown again. In a config file, refer to a connection by name: <span class="mono">system: {connection: my-agent}</span>, <span class="mono">judge: {connection: my-judge}</span>.</p>`;
+  let kind = params?.get("kind") || "";
+  const draw = () => {
+    const q = $("#cq").value.toLowerCase();
+    const items = S.catalog.filter(it => (!kind || it.kind === kind) && (!q || (it.title + it.vendor + it.description + it.id).toLowerCase().includes(q)));
+    const groups = Object.keys(S.kinds).filter(k => items.some(i => i.kind === k));
+    $("#cgrid").innerHTML = groups.length ? groups.map(k => `<div class="cat-sec"><h3>${icon(KIND_IC[k])}${esc(S.kinds[k])}</h3><div class="cat-grid">${items.filter(i => i.kind === k).map(it => {
+      const n = (byType[it.id] || []).length;
+      return `<div class="cat" data-type="${esc(it.id)}"><div class="cat-h">${connLogo(it)}<div style="min-width:0"><div class="cat-t">${esc(it.title)}</div><div class="small muted">${esc(it.vendor)}</div></div>
+        ${it.status === "verified" ? `<span class="badge b-good" title="Exercised end to end against the real service">${icon("check")}Verified</span>` : `<span class="badge b-mute" title="Built to the vendor's documented API and tested with fakes; treat the first live run as an integration test">Mock-tested</span>`}</div>
+        <p>${esc(it.description)}</p>
+        <div class="cat-f">${n ? `<span class="small"><i class="dot ok"></i>${n} connected</span>` : `<span></span>`}
+          ${S.can_manage ? `<button class="btn sm js-connect" data-type="${esc(it.id)}">${icon("plug")}${n ? "Add another" : "Connect"}</button>` : ""}</div></div>`; }).join("")}</div></div>`).join("")
+      : `<div class="empty">${icon("search")}<b>No integration matches</b>Try another word, or a different kind.</div>`;
+    $$(".js-connect").forEach(b => b.onclick = () => connectDrawer(S.catalog.find(i => i.id === b.dataset.type)));
+  };
+  $$("#ck button").forEach(b => { b.classList.toggle("on", b.dataset.v === kind); b.onclick = () => { kind = b.dataset.v; $$("#ck button").forEach(x => x.classList.toggle("on", x === b)); draw(); }; });
+  $("#cq").oninput = draw; draw();
+  const find = n => S.list.find(c => c.name === n);
+  $$("tr[data-conn]").forEach(tr => tr.onclick = e => { if (e.target.closest(".js-test")) return; const c = find(tr.dataset.conn); connectDrawer(S.catalog.find(i => i.id === c.type), c); });
+  $$(".js-test").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); b.disabled = true; b.innerHTML = `<span class="pulse"></span>Testing…`;
+    try { const r = await api(`/api/v1/projects/${encodeURIComponent(state.project)}/connections/${encodeURIComponent(b.dataset.conn)}/test`, {method: "POST"});
+      toast(r.ok ? `${b.dataset.conn}: connected (${secs(r.latency_ms / 1000)})` : `${b.dataset.conn}: ${r.detail}`, !r.ok); }
+    catch (err) { toast(err.message, true); }
+    route();
+  });
+  if (params?.get("connect")) { const it = S.catalog.find(i => i.id === params.get("connect")); if (it && S.can_manage) connectDrawer(it); }
+}
+function connField(f, ex, S) {
+  const set = ex && (ex.secrets_set || []).includes(f.key), val = ex ? ex.settings[f.key] : undefined;
+  const v = val !== undefined ? val : f.default, id = "cf-" + f.key, ro = !S.can_manage ? "disabled" : "";
+  const req = f.required ? `<span class="req" aria-hidden="true">*</span>` : "";
+  let ctl;
+  if (f.type === "select") ctl = `<select class="input" id="${id}" data-k="${f.key}" ${ro}>${f.options.map(([o, t]) => `<option value="${esc(o)}" ${String(v) === o ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
+  else if (f.type === "bool") ctl = `<label class="check"><input type="checkbox" id="${id}" data-k="${f.key}" ${v !== false ? "checked" : ""} ${ro}> ${esc(f.label)}</label>`;
+  else if (f.type === "json" || f.type === "textarea") ctl = `<textarea class="input ta ${f.type === "json" ? "mono" : ""}" id="${id}" data-k="${f.key}" rows="${f.type === "json" ? 4 : 3}" ${ro} placeholder="${esc(f.placeholder)}">${esc(v == null ? "" : f.type === "json" ? JSON.stringify(v, null, 2) : v)}</textarea>`;
+  else if (f.type === "connection") {
+    const opts = S.list.filter(c => c.kind === "model" && (!f.model_types || f.model_types.includes(c.type)));
+    ctl = opts.length ? `<select class="input" id="${id}" data-k="${f.key}" ${ro}><option value="">Choose a model…</option>${opts.map(c => `<option value="${esc(c.name)}" ${v === c.name ? "selected" : ""}>${esc(c.name)} · ${esc(c.title)}</option>`).join("")}</select>`
+      : `<div class="banner warn">${icon("alert")}<div>Connect an ${f.model_types ? f.model_types.map(t => (S.catalog.find(i => i.id === t) || {title: t}).title).join(" or ") : ""} model first, then come back. <a href="#/connections?kind=model">Judge models</a></div></div><input type="hidden" data-k="${f.key}" value="">`;
+  } else if (f.type === "secret") ctl = `<input class="input" type="password" autocomplete="new-password" spellcheck="false" id="${id}" data-k="${f.key}" data-secret="1" ${ro} placeholder="${set ? "•••••••• saved · leave blank to keep" : esc(f.placeholder)}">${set && S.can_manage && !f.required ? `<label class="check small"><input type="checkbox" data-clear="${f.key}"> Remove the saved value</label>` : ""}`;
+  else ctl = `<input class="input" type="${f.type === "number" ? "number" : f.type === "url" ? "url" : "text"}" ${f.type === "number" ? 'min="0" step="any"' : ""} id="${id}" data-k="${f.key}" ${ro} value="${esc(v == null ? "" : v)}" placeholder="${esc(f.placeholder)}" spellcheck="false">`;
+  return `<div class="field" data-f="${f.key}" ${f.show_if ? `data-show='${esc(JSON.stringify(f.show_if))}'` : ""}>${f.type === "bool" ? "" : `<label for="${id}">${esc(f.label)}${req}</label>`}${ctl}${f.help ? `<span class="hint">${esc(f.help)}</span>` : ""}</div>`;
+}
+function connectDrawer(it, ex = null) {
+  const S = state.conn, P = encodeURIComponent(state.project), ro = !S.can_manage;
+  const basic = it.fields.filter(f => !f.advanced), adv = it.fields.filter(f => f.advanced);
+  openDrawer(`<div class="drawer-h">${connLogo(it)}<div style="min-width:0"><h3>${ex ? esc(ex.name) : "Connect " + esc(it.title)}</h3><div class="small muted">${esc(KIND_ONE[it.kind])} · ${esc(it.title)}${it.extra ? ` · needs <span class="mono">zenspector[${esc(it.extra)}]</span>` : ""}</div></div>
+      <button class="btn ghost icon js-close" style="margin-left:auto" aria-label="Close">${icon("x")}</button></div>
+    <form class="drawer-b" id="cf" novalidate autocomplete="off"><p class="muted" style="margin-top:0">${esc(it.description)}</p>
+      ${ro ? `<div class="banner info" style="margin-bottom:14px">${icon("lock")}<div>Read only. Project maintainers and owners can change connections.</div></div>` : ""}
+      <div class="field"><label for="cf-name">Connection name<span class="req" aria-hidden="true">*</span></label><input class="input mono" id="cf-name" ${ex ? "disabled" : ""} value="${esc(ex ? ex.name : "")}" placeholder="${esc(it.id.replace(/_/g, "-"))}-prod" spellcheck="false" autocapitalize="off">
+        <span class="hint">${ex ? "Names cannot change; runs and configs refer to it." : "Lowercase letters, digits, dot, dash, underscore. Runs and configs refer to it by this name."}</span></div>
+      <div class="field"><label for="cf-desc">Description</label><input class="input" id="cf-desc" ${ro ? "disabled" : ""} value="${esc(ex?.description || "")}" placeholder="Optional"></div>
+      <div class="form-sep"></div>
+      ${basic.map(f => connField(f, ex, S)).join("")}
+      ${adv.length ? `<details class="adv"><summary>Advanced settings</summary><div style="padding-top:12px">${adv.map(f => connField(f, ex, S)).join("")}</div></details>` : ""}
+      <div id="cf-out" aria-live="polite"></div>
+      ${ex && it.id === "gemini" ? `<div class="banner info" style="margin-top:18px">${icon("info")}<div><b>Evaluate an agent that uses Gemini, with no code change.</b> In the agent's <code>.env</code>, use:
+        <pre class="mono small" style="margin:8px 0;white-space:pre-wrap;user-select:all">GOOGLE_GEMINI_BASE_URL=${esc(location.origin)}/gemini/${esc(ex.name)}
+GEMINI_API_KEY=&lt;a Zenspector key with the ingest role&gt;</pre>Restart the agent. Each conversation then appears scored on the <a href="#/monitoring">Monitoring</a> page within seconds.</div></div>` : ""}
+      ${ex ? `<dl class="kv small" style="margin-top:18px"><dt>Created</dt><dd>${esc(fullTime(new Date(ex.created_at * 1000)))} by ${esc(ex.created_by || "–")}</dd><dt>Last test</dt><dd>${ex.last_test ? connStatus(ex) : "never"}</dd></dl>` : ""}
+    </form>
+    <div class="drawer-f">${ex && !ro ? `<button class="btn ghost danger" id="cf-del" type="button">${icon("trash")}Delete</button>` : ""}<span style="flex:1"></span>
+      ${!ro || (ex && S.can_test) ? `<button class="btn" id="cf-test" type="button">${icon("zap")}Test connection</button>` : ""}
+      ${ro ? "" : `<button class="btn primary" id="cf-save" type="submit" form="cf">${icon(ex ? "check" : "plug")}${ex ? "Save changes" : "Connect"}</button>`}</div>`);
+  const d = $("#drawer"), out = $("#cf-out", d);
+  const sync = () => $$("[data-show]", d).forEach(el => {
+    const cond = JSON.parse(el.dataset.show);
+    el.hidden = !Object.entries(cond).every(([k, vals]) => { const c = $(`[data-k="${k}"]`, d); return c && vals.includes(c.value); });
+  });
+  $$("[data-k]", d).forEach(x => x.addEventListener("change", sync)); sync();
+  const collect = () => {
+    const settings = {}, secrets = {}, bad = [];
+    $$("[data-k]", d).forEach(x => {
+      const f = it.fields.find(y => y.key === x.dataset.k); if (!f || x.closest("[data-f]")?.hidden) return;
+      x.classList.remove("invalid");
+      if (f.type === "secret") { const clr = $(`[data-clear="${f.key}"]`, d); if (clr?.checked) secrets[f.key] = null; else secrets[f.key] = x.value; return; }
+      if (f.type === "bool") { settings[f.key] = x.checked; return; }
+      const raw = x.value.trim(); if (raw === "") return;
+      if (f.type === "json") { try { settings[f.key] = JSON.parse(raw); } catch { bad.push(f.label + " is not valid JSON"); x.classList.add("invalid"); } return; }
+      settings[f.key] = f.type === "number" ? Number(raw) : raw;
+    });
+    if (bad.length) throw new Error(bad.join("; "));
+    return {name: ex ? ex.name : $("#cf-name", d).value.trim(), type: it.id, description: $("#cf-desc", d).value.trim(), settings, secrets};
+  };
+  const busy = (b, on, label) => { if (!b) return; b.disabled = on; if (on) { b.dataset.html = b.innerHTML; b.innerHTML = `<span class="pulse"></span>${label}`; } else if (b.dataset.html) b.innerHTML = b.dataset.html; };
+  const showErr = msg => { out.innerHTML = `<div class="banner bad">${icon("alert")}<div>${esc(msg)}</div></div>`; out.scrollIntoView({block: "nearest"}); };
+  $("#cf-test", d)?.addEventListener("click", async () => {
+    const b = $("#cf-test", d); out.innerHTML = "";
+    busy(b, true, "Testing…");
+    try {
+      const r = ro || !S.can_manage ? await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(ex.name)}/test`, {method: "POST"})
+        : await api(`/api/v1/projects/${P}/connections/test`, {method: "POST", body: JSON.stringify(collect())});
+      out.innerHTML = testResult(r); out.scrollIntoView({block: "nearest"});
+    } catch (e) { showErr(e.message); }
+    busy(b, false);
+  });
+  $("#cf", d).onsubmit = async e => {
+    e.preventDefault(); if (ro) return;
+    const b = $("#cf-save", d); let body;
+    try { body = collect(); } catch (err) { showErr(err.message); return; }
+    if (!ex && !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(body.name)) { $("#cf-name", d).classList.add("invalid"); showErr("Give the connection a name: lowercase letters, digits, dot, dash or underscore."); return; }
+    busy(b, true, ex ? "Saving…" : "Connecting…"); out.innerHTML = "";
+    try {
+      const c = ex ? await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(ex.name)}`, {method: "PUT", body: JSON.stringify(body)})
+        : await api(`/api/v1/projects/${P}/connections`, {method: "POST", body: JSON.stringify(body)});
+      busy(b, true, "Testing…");
+      const r = await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(c.name)}/test`, {method: "POST"});
+      toast(r.ok ? `${c.name} is connected` : `${c.name} was saved, but the test failed`, !r.ok);
+      await viewConnections();
+      connectDrawer(it, state.conn.list.find(x => x.name === c.name));
+      $("#cf-out").innerHTML = testResult(r); $("#cf-out").scrollIntoView({block: "nearest"});
+    } catch (err) { showErr(err.message); busy(b, false); }
+  };
+  $("#cf-del", d)?.addEventListener("click", async () => {
+    if (!confirm(`Delete the connection "${ex.name}"? Runs and configs that use it will stop working.`)) return;
+    try { await api(`/api/v1/projects/${P}/connections/${encodeURIComponent(ex.name)}`, {method: "DELETE"}); toast(`${ex.name} deleted`); closeDrawer(); route(); }
+    catch (err) { showErr(err.message); }
+  });
+  setTimeout(() => (ex ? $("[data-k]:not([disabled])", d) : $("#cf-name", d))?.focus(), 50);
+}
+
+async function viewPlugins() {
+  crumbs(["Plugins"]); setNav("#/plugins");
+  const {plugins} = await api("/api/v1/plugins");
+  const cats = [...new Set(plugins.map(p => p.category))];
+  const CAT = {system: "Agent systems", retriever: "Retrievers", model: "Model providers", storage: "Storage", secrets: "Secrets", auth: "Authentication", identity: "ACL sources"};
+  const v = $("#view");
+  const ver = plugins.filter(p => p.status === "verified").length;
+  v.innerHTML = `<div class="page-h"><div><h1>Plugins</h1><p>${plugins.length} integrations · ${ver} verified against the real service · ${plugins.length - ver} tested with fakes only</p></div></div>
+    <div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Verified</b> plugins were exercised end to end against the real library or service. <b>Mock-tested</b> plugins are implemented against the vendor's documented API and covered by tests with fake clients; treat the first live run as an integration test.</div></div>
+    <div class="card"><div class="filters"><div class="seg" id="pc"><button data-v="" class="on">All</button>${cats.map(c => `<button data-v="${esc(c)}">${esc(CAT[c] || c)}</button>`).join("")}</div>
+      <div class="seg" id="ps"><button data-v="" class="on">Any status</button><button data-v="verified">Verified</button><button data-v="mock-tested">Mock-tested</button></div>
+      <div class="search">${icon("search")}<input class="input" id="pq" placeholder="Search integrations"></div></div><div class="table-scroll" id="ptbl"></div></div>`;
+  let c = "", s = "";
+  const draw = () => {
+    const q = $("#pq").value.toLowerCase();
+    const rows = plugins.filter(p => (!c || p.category === c) && (!s || p.status === s) && (!q || (p.name + p.description).toLowerCase().includes(q)));
+    $("#ptbl").innerHTML = `<table class="t"><thead><tr><th>Integration</th><th>Category</th><th>Status</th><th>Install</th></tr></thead><tbody>${rows.map(p => `<tr>
+      <td><div class="mono" style="font-weight:600">${esc(p.name)}</div><div class="small muted">${esc(p.description)}</div></td><td>${esc(CAT[p.category] || p.category)}</td>
+      <td>${p.status === "verified" ? `<span class="badge b-good">${icon("check")}Verified</span>` : `<span class="badge b-warn">Mock-tested</span>`}</td>
+      <td class="mono small">${p.extra ? `pip install "zenspector[${esc(p.extra)}]"` : '<span class="muted">included</span>'}</td></tr>`).join("")}</tbody></table>`;
+  };
+  $$("#pc button").forEach(b => b.onclick = () => { c = b.dataset.v; $$("#pc button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  $$("#ps button").forEach(b => b.onclick = () => { s = b.dataset.v; $$("#ps button").forEach(x => x.classList.toggle("on", x === b)); draw(); });
+  $("#pq").oninput = draw; draw();
+}
+
+async function viewAudit() {
+  crumbs(["Audit log"]); setNav("#/audit");
+  const v = $("#view");
+  if (!can("audit")) { v.innerHTML = `<div class="card"><div class="empty">${icon("lock")}<b>Administrators only</b>The audit log needs the admin role.</div></div>`; return; }
+  const a = await api("/api/v1/audit");
+  const events = a.events.slice().reverse(), kinds = [...new Set(events.map(e => e.event))].sort();
+  v.innerHTML = `<div class="page-h"><div><h1>Audit log</h1><p>Every state-changing action, with who did it. Entries are hash-chained.</p></div></div>
+    <div class="banner ${a.chain_ok ? "good" : "bad"}" style="margin-bottom:16px">${icon(a.chain_ok ? "check" : "alert")}<div><b>${a.chain_ok ? "Integrity verified" : "Tampering detected"}</b> · ${esc(a.detail)}</div></div>
+    <div class="card"><div class="filters"><select class="input" id="ak"><option value="">All events</option>${kinds.map(k => `<option>${esc(k)}</option>`).join("")}</select>
+      <div class="search">${icon("search")}<input class="input" id="aq" placeholder="Search actor or details"></div></div><div class="table-scroll" id="atbl"></div></div>`;
+  const draw = () => {
+    const k = $("#ak").value, q = $("#aq").value.toLowerCase();
+    const rows = events.filter(e => (!k || e.event === k) && (!q || JSON.stringify(e).toLowerCase().includes(q)));
+    $("#atbl").innerHTML = rows.length ? `<table class="t"><thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Details</th></tr></thead><tbody>${rows.slice(0, 300).map(e => {
+      const {ts, actor, event, prev, hash, ...rest} = e;
+      return `<tr><td class="num small" title="${esc(ts)}">${esc(fullTime(new Date(ts)))}</td><td>${esc(actor)}</td><td><span class="chip mono">${esc(event)}</span></td>
+        <td class="small muted">${Object.entries(rest).map(([kk, vv]) => `<span class="mono">${esc(kk)}</span>=${esc(typeof vv === "object" ? JSON.stringify(vv) : vv)}`).join(" · ")}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="empty">No events match.</div>`;
+  };
+  $("#ak").onchange = draw; $("#aq").oninput = draw; draw();
+}
+
+/* ============================================================ router */
+async function route() {
+  clearTimers(); closeDrawer();
+  if (!state.me) return;
+  const seq = ++state.seq;
+  const [path, qs] = (location.hash.slice(1) || "/").split("?");
+  const params = new URLSearchParams(qs || "");
+  const v = $("#view");
+  const moved = path !== state.path; state.path = path;
+  v._html = null;
+  loadbar(true);
+  if (v.firstElementChild) v.classList.add("busy");    // keep the current page on screen until the next one is ready
+  else v.innerHTML = `<div aria-busy="true" aria-label="Loading"><div class="skel" style="height:26px;width:240px;margin-bottom:10px"></div><div class="skel" style="height:14px;width:420px;margin-bottom:26px"></div>
+    <div class="grid g-tiles" style="margin-bottom:16px">${'<div class="skel" style="height:96px"></div>'.repeat(4)}</div><div class="skel" style="height:320px"></div></div>`;
+  try {
+    if (path === "/" || path === "") await viewOverview();
+    else if (path === "/runs") await viewRuns();
+    else if (path.startsWith("/runs/")) await viewRun(decodeURIComponent(path.slice(6)));
+    else if (path === "/compare") await viewCompare(params);
+    else if (path === "/jobs") await viewJobs();
+    else if (path === "/connections") await viewConnections(params);
+    else if (path === "/datasets") await viewDatasets();
+    else if (path === "/review") await viewReview(params);
+    else if (path === "/project") await viewProject();
+    else if (path === "/workers") await viewWorkers();
+    else if (path === "/monitoring") await viewMonitoring();
+    else if (path === "/plugins") await viewPlugins();
+    else if (path === "/audit") await viewAudit();
+    else v.innerHTML = `<div class="card"><div class="empty"><b>Page not found</b><a href="#/">Back to overview</a></div></div>`;
+  } catch (e) {
+    if (e.message !== "Sign-in required" && seq === state.seq) v.innerHTML = `<div class="banner bad">${icon("alert")}<div><b>Something went wrong.</b> ${esc(e.message)}</div></div>`;
+  } finally {
+    if (seq === state.seq) { v.classList.remove("busy"); loadbar(false); if (moved) window.scrollTo(0, 0); }
+  }
+}
+window.addEventListener("hashchange", route);
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if ($(".js-viz")) route(); }, 250); });
+
+(async () => {
+  const saved = localStorage.getItem("zenspector_theme"); if (saved) document.documentElement.dataset.theme = saved;
+  const headers = state.apiKey ? {"x-api-key": state.apiKey} : {};
+  try {
+    const r = await fetch("/api/v1/me", {credentials: "same-origin", headers});
+    const me = await r.json();
+    if (!me.authenticated) return renderLogin();
+    state.me = me; pickProject(); shell(); route();
+  } catch { renderLogin(); }
+})();
+</script>
+</body>
+</html>

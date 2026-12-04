@@ -15,12 +15,12 @@
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: evalkit-verify-image
+  name: zenspector-verify-image
   annotations:
-    policies.kyverno.io/title: Only signed evalkit images
+    policies.kyverno.io/title: Only signed zenspector images
     policies.kyverno.io/category: Software Supply Chain Security
     policies.kyverno.io/description: >-
-      evalkit images must be signed by the repository's release workflow
+      zenspector images must be signed by the repository's release workflow
       (GitHub OIDC keyless, Sigstore) and carry a CycloneDX SBOM attestation.
 spec:
   background: false

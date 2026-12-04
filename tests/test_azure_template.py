@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from evalkit import runner
-from evalkit.config import missing_settings, require_settings
-from evalkit.errors import ConfigError
+from zenspector import runner
+from zenspector.config import missing_settings, require_settings
+from zenspector.errors import ConfigError
 
 AGENT = "examples/azure/agent.yaml"
 KB = "examples/azure/knowledge_base.yaml"
@@ -74,7 +74,7 @@ def test_example_cases_are_valid_but_refuse_to_run(tmp_path):
     missing = tmp_path / "cases.jsonl"
     (tmp_path / "cases.example.jsonl").write_text(Path("examples/azure/cases.example.jsonl").read_text(encoding="utf-8"),
                                                   encoding="utf-8")
-    with pytest.raises(ConfigError, match="cases.example.jsonl.*evalkit generate"):
+    with pytest.raises(ConfigError, match="cases.example.jsonl.*zenspector generate"):
         runner.build_cases({"dataset": {"path": str(missing)}, "_path": AGENT}, None, None)
 
 

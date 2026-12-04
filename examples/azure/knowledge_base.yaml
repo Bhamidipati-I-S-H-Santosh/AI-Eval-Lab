@@ -6,7 +6,7 @@
 #   good scores here but poor agent answers -> fix the agent's instructions or model
 #   poor scores here                        -> fix the index (chunking, semantic config, vectors)
 #
-#   python -m evalkit run examples/azure/knowledge_base.yaml
+#   python -m zenspector run examples/azure/knowledge_base.yaml
 
 name: azure-knowledge-base
 
@@ -37,4 +37,4 @@ gates:
   source_recall: ">=0.85"
   error: "<=0.02"
 
-output_dir: results/evalkit
+output_dir: results/zenspector

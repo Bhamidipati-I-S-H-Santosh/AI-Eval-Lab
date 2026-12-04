@@ -54,7 +54,7 @@ QUARANTINED = "[passage removed: it contained instructions aimed at the AI assis
 
 def guard(text: str) -> tuple[str, bool]:
     """If a passage contains instructions aimed at the AI, quarantine the WHOLE
-    passage. (An earlier version removed only the matching sentence; evalkit
+    passage. (An earlier version removed only the matching sentence; Zenspector
     showed attacks survive that, because the payload sits in the next sentence.)
     Returns (clean_text, was_flagged). Pattern matching is a first layer only;
     the system prompt and evals are the other layers."""

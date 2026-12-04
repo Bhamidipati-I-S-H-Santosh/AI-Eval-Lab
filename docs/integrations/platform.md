@@ -26,7 +26,7 @@ judge:
 
 Judge results are cached on disk (`cache: plain`), encrypted with a Fernet key
 (`cache: encrypted`, `cache_key: ${secret:...}`, create a key with
-`evalkit keygen`), or not at all (`cache: off`).
+`zenspector keygen`), or not at all (`cache: off`).
 
 ## Storage
 
@@ -56,7 +56,7 @@ secrets:
 judge:
   api_key: ${secret:groq-api-key}                 # default provider
 system:
-  headers: {Authorization: "Bearer ${secret:vault:evalkit/bot#token}"}
+  headers: {Authorization: "Bearer ${secret:vault:zenspector/bot#token}"}
 ```
 
 | `type` | Name format | Auth |
@@ -72,7 +72,7 @@ masked (`***`) in logs and reports.
 
 ## Outbound auth
 
-How evalkit authenticates to the system under test or to REST services. Any
+How Zenspector authenticates to the system under test or to REST services. Any
 `auth:` block accepts these:
 
 | `type` | Options |

@@ -11,12 +11,12 @@ from types import SimpleNamespace as NS
 import pytest
 import yaml
 
-from evalkit import audit, engine, privacy, runner, secrets
-from evalkit.adapters.base import AgentAdapter
-from evalkit.errors import (BudgetExceededError, ConfigError, PluginConfigError, PluginDependencyError,
+from zenspector import audit, engine, privacy, runner, secrets
+from zenspector.adapters.base import AgentAdapter
+from zenspector.errors import (BudgetExceededError, ConfigError, PluginConfigError, PluginDependencyError,
                             PluginNotFoundError, SecretNotFoundError)
-from evalkit.plugins import REGISTRY, Plugin, register
-from evalkit.types import AgentResult
+from zenspector.plugins import REGISTRY, Plugin, register
+from zenspector.types import AgentResult
 
 
 # ---------- plugin registry ----------
@@ -26,7 +26,7 @@ def test_unknown_plugin_lists_known_ones():
 
 
 def test_missing_vendor_sdk_gives_install_hint():
-    with pytest.raises(PluginDependencyError, match=r"evalkit\[aws\]"):
+    with pytest.raises(PluginDependencyError, match=r"zenspector\[aws\]"):
         REGISTRY.build("storage", {"type": "s3", "bucket": "b"})        # boto3 is not installed here
 
 
@@ -67,10 +67,10 @@ def test_pydantic_config_model_validates():
 
 
 def test_entry_point_discovery(monkeypatch):
-    from evalkit import plugins
-    ep = NS(name="ep_echo", value="tests.test_platform:StrictEcho", dist=NS(name="acme-evalkit-plugin"))
+    from zenspector import plugins
+    ep = NS(name="ep_echo", value="tests.test_platform:StrictEcho", dist=NS(name="acme-zenspector-plugin"))
     monkeypatch.setattr("importlib.metadata.entry_points",
-                        lambda group=None: [ep] if group == "evalkit.system" else [])
+                        lambda group=None: [ep] if group == "zenspector.system" else [])
     reg = plugins.Registry()
     reg.discover()
     assert reg.get("system", "ep_echo") is StrictEcho
@@ -119,19 +119,19 @@ class FakeHTTP:
 
 
 def test_vault_and_aws_and_named_providers(monkeypatch):
-    from evalkit.secrets import AwsSecretsManager, HashiCorpVault
-    s = FakeHTTP({"/v1/secret/data/evalkit/groq": (200, {"data": {"data": {"api_key": "gsk-vault-key"}}})})
+    from zenspector.secrets import AwsSecretsManager, HashiCorpVault
+    s = FakeHTTP({"/v1/secret/data/zenspector/groq": (200, {"data": {"data": {"api_key": "gsk-vault-key"}}})})
     v = HashiCorpVault(url="https://vault:8200", token="t", session=s)
-    assert v.get("evalkit/groq#api_key") == "gsk-vault-key"
+    assert v.get("zenspector/groq#api_key") == "gsk-vault-key"
     assert s.calls[0][1]["X-Vault-Token"] == "t"
     with pytest.raises(SecretNotFoundError):
-        v.get("evalkit/groq#missing")
+        v.get("zenspector/groq#missing")
     aws = AwsSecretsManager(client=NS(get_secret_value=lambda SecretId: {"SecretString": '{"pw": "s3cr3t-pw"}'}))
     assert aws.get("db#pw") == "s3cr3t-pw"
     # named providers through config
     REGISTRY.register("secrets", "fake_vault_test", lambda **kw: v)
     secrets.configure({"providers": {"vault": {"type": "fake_vault_test"}}, "default": "vault"})
-    assert secrets.resolve_value("key=${secret:vault:evalkit/groq#api_key}") == "key=gsk-vault-key"
+    assert secrets.resolve_value("key=${secret:vault:zenspector/groq#api_key}") == "key=gsk-vault-key"
     secrets.configure(None)
 
 
@@ -163,8 +163,8 @@ def token_server():
 
 
 def test_oauth2_client_credentials_real_http(token_server):
-    from evalkit.auth import build_auth
-    a = build_auth({"type": "oauth2_client_credentials", "token_url": token_server, "client_id": "evalkit",
+    from zenspector.auth import build_auth
+    a = build_auth({"type": "oauth2_client_credentials", "token_url": token_server, "client_id": "zenspector",
                     "client_secret": "shh", "scope": "api://agent/.default"})
     assert a.headers() == {"Authorization": "Bearer at-1"}
     assert a.token() == "at-1"                      # cached, not re-issued
@@ -175,7 +175,7 @@ def test_oauth2_client_credentials_real_http(token_server):
 
 
 def test_http_agent_sends_auth_headers():
-    from evalkit.auth import ApiKeyAuth
+    from zenspector.auth import ApiKeyAuth
     req = NS(headers={})
     ApiKeyAuth(key="k-123456", header="x-api-key")(req)
     assert req.headers == {"x-api-key": "k-123456"}
@@ -188,10 +188,10 @@ def _openai_like(text="ok", pt=10, ct=2):
 
 
 def test_providers_normalize_completions():
-    from evalkit.providers.anthropic import AnthropicProvider
-    from evalkit.providers.bedrock import BedrockProvider
-    from evalkit.providers.openai_compat import OpenAICompatibleProvider
-    from evalkit.providers.vertex import VertexProvider
+    from zenspector.providers.anthropic import AnthropicProvider
+    from zenspector.providers.bedrock import BedrockProvider
+    from zenspector.providers.openai_compat import OpenAICompatibleProvider
+    from zenspector.providers.vertex import VertexProvider
     msgs = [{"role": "system", "content": "S"}, {"role": "user", "content": "Q"}]
     assert OpenAICompatibleProvider(client=_openai_like("A")).complete(msgs, "m").text == "A"
     seen = {}
@@ -215,8 +215,8 @@ def test_providers_normalize_completions():
 def test_judge_uses_any_provider_counts_tokens_and_encrypts_cache(tmp_path):
     from cryptography.fernet import Fernet
 
-    from evalkit.judge import Judge
-    from evalkit.providers.openai_compat import OpenAICompatibleProvider
+    from zenspector.judge import Judge
+    from zenspector.providers.openai_compat import OpenAICompatibleProvider
     used = []
     key = Fernet.generate_key().decode()
     j = Judge(model="m", provider=OpenAICompatibleProvider(client=_openai_like('{"score": 1}')),
@@ -232,10 +232,10 @@ def test_judge_uses_any_provider_counts_tokens_and_encrypts_cache(tmp_path):
     assert not (tmp_path / "off").exists()
 
 
-@pytest.mark.skipif(os.environ.get("EVALKIT_LIVE") != "1", reason="live: needs a running Ollama (EVALKIT_LIVE=1)")
+@pytest.mark.skipif(os.environ.get("ZENSPECTOR_LIVE") != "1", reason="live: needs a running Ollama (ZENSPECTOR_LIVE=1)")
 def test_ollama_live():
-    from evalkit.providers.ollama import OllamaProvider
-    p = OllamaProvider(default_model=os.environ.get("EVALKIT_OLLAMA_MODEL", "qwen3-vl:4b"), think=False)
+    from zenspector.providers.ollama import OllamaProvider
+    p = OllamaProvider(default_model=os.environ.get("ZENSPECTOR_OLLAMA_MODEL", "qwen3-vl:4b"), think=False)
     assert p.health_check().ok
     out = p.complete([{"role": "user", "content": "Reply with the single word: pong"}], p.default_model, max_tokens=400)
     assert out.text and out.completion_tokens
@@ -264,7 +264,7 @@ class FakeS3:
 
 
 def test_local_storage_survives_torn_write_and_blocks_escape(tmp_path):
-    from evalkit.storage.local import LocalStorage
+    from zenspector.storage.local import LocalStorage
     st = LocalStorage(root=str(tmp_path))
     st.append_record("r1", "a__r0", {"case_id": "a", "repeat": 0})
     with (tmp_path / "r1" / "results.jsonl").open("a", encoding="utf-8") as f:
@@ -276,7 +276,7 @@ def test_local_storage_survives_torn_write_and_blocks_escape(tmp_path):
 
 
 def test_s3_storage_records_and_runs():
-    from evalkit.storage.cloud import S3Storage
+    from zenspector.storage.cloud import S3Storage
     s = S3Storage(bucket="b", prefix="ek/", client=FakeS3())
     s.write_text("run1/report.md", "# hi")
     s.append_record("run1", "c1__r0", {"case_id": "c1", "repeat": 0})
@@ -287,7 +287,7 @@ def test_s3_storage_records_and_runs():
 
 
 def test_azure_blob_and_gcs_storage_with_fakes():
-    from evalkit.storage.cloud import AzureBlobStorage, GCSStorage
+    from zenspector.storage.cloud import AzureBlobStorage, GCSStorage
     blobs = {}
 
     class Missing(Exception):
@@ -480,5 +480,5 @@ def test_http_agent_uses_auth_block(token_server):
             return NS(status_code=200, json=lambda: {"answer": "ok"}, raise_for_status=lambda: None)
     agent = REGISTRY.build("system", {"type": "http", "url": "https://bot.example/chat", "session": Sess(),
                                       "auth": {"type": "oauth2_client_credentials", "token_url": token_server,
-                                               "client_id": "evalkit", "client_secret": "shh"}})
+                                               "client_id": "zenspector", "client_secret": "shh"}})
     assert agent.run("hi").answer == "ok" and seen["Authorization"].startswith("Bearer at-")

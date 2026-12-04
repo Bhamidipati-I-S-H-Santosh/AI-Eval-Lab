@@ -2,7 +2,7 @@
 
 A connection lets a project use an agent, an MCP tool server, a judge model or
 a knowledge base without anyone writing a config file. Users connect it on the
-dashboard's **Connections** page; the evalkit server stores it and uses it in runs.
+dashboard's **Connections** page; the Zenspector server stores it and uses it in runs.
 
 ## Connecting
 
@@ -40,7 +40,7 @@ Each card shows whether the plugin is **verified** against the real service or
 The worker replaces each reference with the full settings just before the run
 starts. The run's saved `config.yaml` keeps only `connection: <name>`, so no
 secret or endpoint is written to a run's files. A config that refers to a
-connection runs only through the server; `evalkit run` on the command line
+connection runs only through the server; `zenspector run` on the command line
 explains that.
 
 ## Who can do what
@@ -70,13 +70,13 @@ never are.
 
 ```yaml
 connections:
-  encryption_key: ${secret:evalkit-connections-key}   # required with PostgreSQL
+  encryption_key: ${secret:zenspector-connections-key}   # required with PostgreSQL
   allowed_hosts: ["*.corp.example", "api.openai.com"] # optional
   test_timeout: 60                                    # seconds for a connection test
 ```
 
-Create a key with `python -m evalkit keygen`. On a single host without a
-configured key, evalkit creates `<storage root>/_platform/connections.key` the
+Create a key with `python -m zenspector keygen`. On a single host without a
+configured key, Zenspector creates `<storage root>/_platform/connections.key` the
 first time a secret is saved. With PostgreSQL several servers share the database,
 so the key must be set explicitly. Back the key up separately: backups do not
 include it (see [operations.md](operations.md#backup-and-recovery)).

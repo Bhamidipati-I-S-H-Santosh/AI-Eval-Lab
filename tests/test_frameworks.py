@@ -8,10 +8,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from evalkit.adapters.frameworks import CrewAIAgent, LangChainAgent, LlamaIndexAgent, SemanticKernelAgent
-from evalkit.errors import ConfigError
-from evalkit.plugins import REGISTRY
-from evalkit.types import RetrievedDoc
+from zenspector.adapters.frameworks import CrewAIAgent, LangChainAgent, LlamaIndexAgent, SemanticKernelAgent
+from zenspector.errors import ConfigError
+from zenspector.plugins import REGISTRY
+from zenspector.types import RetrievedDoc
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -354,6 +354,6 @@ def test_mcp_tool_agent_config_errors():
         def complete(self, messages, model, **kw):
             return None
 
-    from evalkit.adapters.mcp_agent import McpToolAgent
+    from zenspector.adapters.mcp_agent import McpToolAgent
     with pytest.raises(ConfigError, match="native tool calling"):
         McpToolAgent(server=_server(), model=TextOnly(), model_name="m")

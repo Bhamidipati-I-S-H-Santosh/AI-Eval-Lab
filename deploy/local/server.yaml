@@ -1,5 +1,5 @@
-# evalkit server for the local Docker deployment (deploy/local/docker-compose.yml).
-# Sign-in: API keys by default. With EVALKIT_AUTH_MODE=oidc in deploy/local/.env, people sign
+# zenspector server for the local Docker deployment (deploy/local/docker-compose.yml).
+# Sign-in: API keys by default. With ZENSPECTOR_AUTH_MODE=oidc in deploy/local/.env, people sign
 # in with Google (or another OIDC provider); API keys keep working alongside it.
 storage:
   type: local
@@ -7,14 +7,14 @@ storage:
 
 secrets: {type: env}
 
-configs_dir: /etc/evalkit/configs        # configs the API may start (mounted read-only)
+configs_dir: /etc/zenspector/configs        # configs the API may start (mounted read-only)
 datasets_dir: /data/datasets
-public_url: ${EVALKIT_PUBLIC_URL:-http://localhost:8080}   # the tunnel's https address when public
-session_secret: ${EVALKIT_SESSION_SECRET}
+public_url: ${ZENSPECTOR_PUBLIC_URL:-http://localhost:8080}   # the tunnel's https address when public
+session_secret: ${ZENSPECTOR_SESSION_SECRET}
 max_upload_mb: 20
 
 database:
-  url: ${EVALKIT_DATABASE_URL}           # the stack's own PostgreSQL (not published to the host)
+  url: ${ZENSPECTOR_DATABASE_URL}           # the stack's own PostgreSQL (not published to the host)
 workers:
   enabled: true
   slots: 2
@@ -24,23 +24,23 @@ workers:
 review: {threshold: 0.5, min_n: 20}
 
 connections:
-  encryption_key: ${EVALKIT_CONNECTIONS_KEY}   # PostgreSQL: one key shared by the API and the workers
+  encryption_key: ${ZENSPECTOR_CONNECTIONS_KEY}   # PostgreSQL: one key shared by the API and the workers
   test_timeout: 60
 
 logging: {format: json, level: info}
-metrics: {token: "${EVALKIT_METRICS_TOKEN}"}
+metrics: {token: "${ZENSPECTOR_METRICS_TOKEN}"}
 rate_limit: {requests_per_minute: 600, failed_auth: {max: 10, window_seconds: 300, lockout_seconds: 900}}
 retention: {runs_days: 90, jobs_days: 30, keep_blind_runs: true}
 
 auth:
-  mode: ${EVALKIT_AUTH_MODE:-api_key}
+  mode: ${ZENSPECTOR_AUTH_MODE:-api_key}
   oidc:                                  # used when mode is oidc
     issuer: ${OIDC_ISSUER:-https://accounts.google.com}
     client_id: ${OIDC_CLIENT_ID:-}
     client_secret: ${OIDC_CLIENT_SECRET:-}
     default_role: viewer                 # everyone who signs in can view; promote people in Project & access
-    user_roles: {"${EVALKIT_ADMIN_EMAIL:-}": admin}
+    user_roles: {"${ZENSPECTOR_ADMIN_EMAIL:-}": admin}
   key_policy: {require_expiry: false, max_days: 365, warn_days: 14}
   api_keys:
-    "${EVALKIT_ADMIN_KEY}": {name: admin, roles: [admin]}
-    "${EVALKIT_INGEST_KEY}": {name: otel-collector, roles: [ingest]}
+    "${ZENSPECTOR_ADMIN_KEY}": {name: admin, roles: [admin]}
+    "${ZENSPECTOR_INGEST_KEY}": {name: otel-collector, roles: [ingest]}

@@ -1,6 +1,6 @@
 # Zenspector documentation
 
-Zenspector (Python package and CLI: `evalkit`) is a vendor-neutral platform for evaluating AI agents, RAG systems and
+Zenspector (Python package and CLI: `zenspector`) is a vendor-neutral platform for evaluating AI agents, RAG systems and
 retrievers. One engine runs everywhere: on a laptop, in CI, in a container, on
 Kubernetes, against agents on Azure, AWS, Google Cloud, local models or any
 framework that emits OpenTelemetry traces.
@@ -37,4 +37,4 @@ framework that emits OpenTelemetry traces.
 | [Licensing](licensing.md) | the current license and an evaluation of open-core options |
 
 The evaluation method itself (metrics, abstention scoring, injection testing,
-reliable numbers) is described in [EVALKIT.md](../EVALKIT.md).
+reliable numbers) is described in [ZENSPECTOR.md](../ZENSPECTOR.md).

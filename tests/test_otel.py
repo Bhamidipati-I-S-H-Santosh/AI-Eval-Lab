@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from evalkit.otel import load_traces, normalize_spans, parse_otlp
-from evalkit.plugins import REGISTRY
+from zenspector.otel import load_traces, normalize_spans, parse_otlp
+from zenspector.plugins import REGISTRY
 
 
 def _otlp_json(spans):
@@ -130,10 +130,10 @@ def test_replay_agent_end_to_end(tmp_path):
     assert agent.health_check().ok
 
 
-def test_evalkit_run_on_recorded_traces(tmp_path):
+def test_zenspector_run_on_recorded_traces(tmp_path):
     """Full pipeline: traces -> otel_replay system -> scored report, no adapter code."""
     import yaml
-    from evalkit import runner
+    from zenspector import runner
     (tmp_path / "traces.json").write_text(json.dumps(genai_trace()), encoding="utf-8")
     (tmp_path / "cases.jsonl").write_text(json.dumps(
         {"id": "q1", "input": "How many days of leave?", "expected_contains": ["24 days"],
@@ -161,7 +161,7 @@ def _real_spans():
     exporter = InMemorySpanExporter()
     provider = TracerProvider(resource=Resource.create({"service.name": "real-agent", "service.version": "2.0"}))
     provider.add_span_processor(SimpleSpanProcessor(exporter))
-    tracer = provider.get_tracer("evalkit-test")
+    tracer = provider.get_tracer("zenspector-test")
     with tracer.start_as_current_span("invoke_agent support") as root:
         root.set_attribute("gen_ai.operation.name", "invoke_agent")
         root.set_attribute("gen_ai.agent.name", "support")
