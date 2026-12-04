@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Ponderyx">
+  <defs>
+    <linearGradient id="px-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1f3a8a"/>
+      <stop offset="1" stop-color="#0b1838"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#px-bg)"/>
+  <path d="M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z" fill="#ffffff" fill-opacity=".1" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M11.4 16.4l3.3 3.3 6.1-6.6" fill="none" stroke="#f2c14e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

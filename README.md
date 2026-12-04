@@ -1,7 +1,9 @@
-# AI Eval Lab
+<p align="center"><img src="docs/assets/ponderyx-mark.svg" width="72" height="72" alt="Ponderyx logo"></p>
+<h1 align="center">Ponderyx</h1>
+<p align="center"><b>Evaluation and monitoring for AI agents</b></p>
 
-**evalkit** is a self-hosted platform for evaluating AI agents, RAG systems and
-vector databases. Connect a system from the dashboard (or describe it in YAML),
+**Ponderyx** is a self-hosted platform for evaluating AI agents, RAG systems and
+vector databases. Its Python package and command line are named `evalkit`. Connect a system from the dashboard (or describe it in YAML),
 run it against a versioned test set, and get scores with confidence intervals,
 pass/fail gates, traces and a case-by-case comparison with the previous version.
 

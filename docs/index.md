@@ -1,6 +1,6 @@
-# evalkit documentation
+# Ponderyx documentation
 
-evalkit is a vendor-neutral platform for evaluating AI agents, RAG systems and
+Ponderyx (Python package and CLI: `evalkit`) is a vendor-neutral platform for evaluating AI agents, RAG systems and
 retrievers. One engine runs everywhere: on a laptop, in CI, in a container, on
 Kubernetes, against agents on Azure, AWS, Google Cloud, local models or any
 framework that emits OpenTelemetry traces.

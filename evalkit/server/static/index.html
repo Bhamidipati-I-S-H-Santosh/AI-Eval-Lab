@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>evalkit</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232370cd'/%3E%3Cpath d='M9 17l4.5 4.5L23 11' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Ponderyx · AI agent evaluation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' role='img' aria-label='Ponderyx'%3E %3Cdefs%3E %3ClinearGradient id='px-bg' x1='0' y1='0' x2='1' y2='1'%3E %3Cstop offset='0' stop-color='%231f3a8a'/%3E %3Cstop offset='1' stop-color='%230b1838'/%3E %3C/linearGradient%3E %3C/defs%3E %3Crect width='32' height='32' rx='8' fill='url%28%23px-bg%29'/%3E %3Cpath d='M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z' fill='%23ffffff' fill-opacity='.1' stroke='%23ffffff' stroke-opacity='.45' stroke-width='1.2' stroke-linejoin='round'/%3E %3Cpath d='M11.4 16.4l3.3 3.3 6.1-6.6' fill='none' stroke='%23f2c14e' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'/%3E %3C/svg%3E">
 <style>
 /* ---------- tokens (series/status colors: validated reference palette; dark steps selected, not flipped) ---------- */
 :root {
@@ -66,8 +66,11 @@ code, .mono, pre { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consol
 .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .sidebar { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
-.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #6d28d9)); display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
-.brand-name { font-weight: 650; font-size: 15px; letter-spacing: -.2px; }
+.brand-mark { flex: none; display: block; border-radius: 8px; box-shadow: 0 1px 2px rgba(11,24,56,.25), inset 0 0 0 1px rgba(255,255,255,.08); }
+.brand-mark svg { display: block; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.3px; }
+.brand-sub { font-size: 11px; color: var(--ink-3); letter-spacing: .1px; }
 .brand-ver { margin-left: auto; font-size: 11px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 20px; padding: 0 7px; background: var(--surface); }
 .side-block { padding: 0 12px 8px; display: grid; gap: 8px; }
 .proj { display: grid; gap: 3px; }
@@ -674,8 +677,8 @@ function shell() {
   const me = state.me, init = (me.name || "?").split(/[\s@._-]/).filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join("");
   $("#root").innerHTML = `<div class="app">
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-        <span class="brand-name">evalkit</span><span class="brand-ver" id="ver"></span></div>
+      <div class="brand"><span class="brand-mark"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="px-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3a8a"/><stop offset="1" stop-color="#0b1838"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#px-g1)"/><path d="M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round"/><path d="M11.4 16.4l3.3 3.3 6.1-6.6" fill="none" stroke="#f2c14e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="brand-text"><span class="brand-name">Ponderyx</span><span class="brand-sub">AI agent evaluation</span></span><span class="brand-ver" id="ver"></span></div>
       <div class="side-block">
         ${(me.projects || []).length ? `<div class="proj"><label for="projsel">Project</label><select id="projsel">${me.projects.map(p => `<option value="${esc(p.id)}" ${p.id === state.project ? "selected" : ""}>${esc(p.name)}${p.archived ? " (archived)" : ""} · ${esc(p.role)}</option>`).join("")}</select></div>` : ""}
         <button class="cmdk-btn" id="cmdk" aria-label="Search and jump (Ctrl+K)">${icon("search")}<span>Search or jump to…</span><kbd class="kbd">${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd></button>
@@ -822,11 +825,11 @@ async function renderLogin() {
   let mode = "oidc";
   try { const r = await fetch("/api/v1/me", {credentials: "same-origin"}); mode = (await r.json()).mode || mode; } catch { /* */ }
   $("#root").innerHTML = `<div class="login"><div class="card">
-    <div class="brand-mark" style="width:40px;height:40px;border-radius:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-    <h1>Sign in to evalkit</h1><p class="muted" style="margin:0 0 20px">Evaluation results are restricted to your organization.</p>
+    <span class="brand-mark" style="width:44px;border-radius:11px"><svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="px-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3a8a"/><stop offset="1" stop-color="#0b1838"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#px-g2)"/><path d="M16 5.2l9.3 5.4v10.8L16 26.8l-9.3-5.4V10.6z" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" stroke-linejoin="round"/><path d="M11.4 16.4l3.3 3.3 6.1-6.6" fill="none" stroke="#f2c14e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <h1>Sign in to Ponderyx</h1><p class="muted" style="margin:0 0 20px">Evaluation results are restricted to your organization.</p>
     ${mode === "oidc" ? `<a class="btn primary" style="width:100%;justify-content:center;height:40px" href="/auth/login">${icon("lock")}Continue with single sign-on</a>`
       : `<form id="keyform"><div class="field"><label for="key">API key</label><input class="input" id="key" type="password" autocomplete="off" required>
-         <span class="hint">Issued by your evalkit administrator. Kept for this browser tab only.</span></div>
+         <span class="hint">Issued by your Ponderyx administrator. Kept for this browser tab only.</span></div>
          <button class="btn primary" style="width:100%;justify-content:center;height:40px">Sign in</button><p class="small" id="kerr" style="color:var(--crit-ink)"></p></form>`}
   </div></div>`;
   const f = $("#keyform");
@@ -1102,7 +1105,7 @@ function caseDrawer(c, runId, list = null) {
       <div class="sec"><h4>Scores${pcan("review") ? " and human review" : ""}</h4>${reviewTable(c, sc)}
         ${ab ? `<p class="small muted" style="margin:8px 0 0">Abstention decided by <b>${esc(ab.method)}</b>: ${esc(ab.label)}</p>` : ""}</div>
       ${acc && acc.length ? `<div class="sec"><h4>Documents exposed (identity check)</h4><table class="t"><thead><tr><th>Document</th><th>Evidence</th><th>Allowed</th></tr></thead><tbody>${acc.map(f => `<tr><td class="mono small">${esc(f.doc)}</td><td>${esc(f.evidence)}</td><td>${f.allowed === false ? '<span class="badge b-bad">Denied</span>' : f.allowed ? '<span class="badge b-good">Yes</span>' : '<span class="badge b-mute">Unknown</span>'}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      ${kb && kb.claims ? `<div class="sec"><h4>Knowledge-base check</h4><p class="small muted" style="margin:0 0 8px">Each claim in the answer, looked up in the knowledge base by evalkit's own search (not the agent's).</p><table class="t"><thead><tr><th>Claim</th><th>Verdict</th><th>KB documents</th></tr></thead><tbody>${kb.claims.map(x => `<tr><td>${esc(x.claim)}${x.reason ? `<div class="small muted">${esc(x.reason)}</div>` : ""}</td><td>${x.verdict === "supported" ? '<span class="badge b-good">Supported</span>' : x.verdict === "contradicted" ? '<span class="badge b-bad">Contradicted</span>' : '<span class="badge b-warn">Not found</span>'}</td><td class="mono small">${esc((x.sources || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${kb && kb.claims ? `<div class="sec"><h4>Knowledge-base check</h4><p class="small muted" style="margin:0 0 8px">Each claim in the answer, looked up in the knowledge base by Ponderyx's own search (not the agent's).</p><table class="t"><thead><tr><th>Claim</th><th>Verdict</th><th>KB documents</th></tr></thead><tbody>${kb.claims.map(x => `<tr><td>${esc(x.claim)}${x.reason ? `<div class="small muted">${esc(x.reason)}</div>` : ""}</td><td>${x.verdict === "supported" ? '<span class="badge b-good">Supported</span>' : x.verdict === "contradicted" ? '<span class="badge b-bad">Contradicted</span>' : '<span class="badge b-warn">Not found</span>'}</td><td class="mono small">${esc((x.sources || []).join(", ") || "–")}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${traceHtml(c.trace)}
       ${c.retrieved.length ? `<div class="sec"><h4>Retrieved documents</h4>${c.retrieved.map(d => `<span class="chip mono">${esc(d.source || d.id)}${d.score != null ? " · " + fix(d.score, 3) : ""}</span>`).join("")}</div>` : ""}
       <div class="sec"><h4>Details</h4><dl class="kv"><dt>Latency</dt><dd class="num">${secs(c.latency_s)}</dd><dt>Tokens</dt><dd class="num">${c.tokens ? compact(c.tokens) : "–"}</dd>
@@ -1161,7 +1164,7 @@ function tabInfo(meta, rep) {
   const rows = [["Run id", meta.run_id], ["Project", meta.project], ["Config", meta.name], ["Status", meta.status || "complete"], ["Created", fullTime(runTime(meta))],
     ["Dataset", meta.dataset_ref ? `${meta.dataset_ref.name}@${meta.dataset_ref.version} (${meta.dataset_ref.split})` : meta.dataset_path],
     ["Job", meta.job ? `${meta.job.id} · ${meta.job.status} · attempt ${meta.job.attempts}${meta.job.worker ? " · " + meta.job.worker : ""}` : null],
-    ["Dataset hash", meta.dataset_sha256], ["Config hash", meta.config_sha256], ["evalkit version", meta.evalkit_version], ["System version", meta.system_version],
+    ["Dataset hash", meta.dataset_sha256], ["Config hash", meta.config_sha256], ["Ponderyx (evalkit) version", meta.evalkit_version], ["System version", meta.system_version],
     ["Stop reason", meta.stop_reason], ["Tokens used", meta.usage ? compact(meta.usage.prompt_tokens + meta.usage.completion_tokens) : null], ["Flaky cases", (rep.flaky_cases || []).join(", ")]].filter(r => r[1]);
   $("#tabbody").innerHTML = `<div class="card-b"><dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${/hash|id/i.test(k) ? "mono" : ""}">${esc(v)}</dd>`).join("")}</dl></div>`;
 }
@@ -1642,7 +1645,7 @@ async function viewConnections(params) {
       <td class="small"><span title="${esc(fullTime(new Date(c.updated_at * 1000)))}">${ago(new Date(c.updated_at * 1000))}</span><div class="muted">${esc((c.updated_by || "").replace(/ \(.*\)$/, ""))}</div></td>
       <td class="r" style="white-space:nowrap">${S.can_test ? `<button class="btn sm js-test" data-conn="${esc(c.name)}">${icon("zap")}Test</button>` : ""}
         <button class="btn sm ghost js-edit" data-conn="${esc(c.name)}">${icon(S.can_manage ? "edit" : "info")}${S.can_manage ? "Edit" : "View"}</button></td></tr>`).join("")}</tbody></table></div></div>`
-    : `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Nothing is connected yet.</b> Pick an integration below and press <b>Connect</b>. After you save, evalkit sends it one test request; then choose it in <b>New run</b>.${S.can_manage ? "" : " Project maintainers and owners can add connections."}</div></div>`}
+    : `<div class="banner info" style="margin-bottom:16px">${icon("info")}<div><b>Nothing is connected yet.</b> Pick an integration below and press <b>Connect</b>. After you save, Ponderyx sends it one test request; then choose it in <b>New run</b>.${S.can_manage ? "" : " Project maintainers and owners can add connections."}</div></div>`}
     <div class="card"><div class="filters"><div class="seg" id="ck"><button data-v="" class="on">All</button>${Object.entries(S.kinds).map(([k, t]) => `<button data-v="${esc(k)}">${esc(t)}</button>`).join("")}</div>
       <div class="search">${icon("search")}<input class="input" id="cq" placeholder="Search integrations" aria-label="Search integrations"></div></div>
       <div class="card-b" id="cgrid"></div></div>
